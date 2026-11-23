@@ -102,7 +102,7 @@ export async function GET() {
   }
 }
 
-// POST /api/classes - Create class
+// POST /api/classes - Create class (persistent classroom — not year-scoped)
 export async function POST(request: NextRequest) {
   try {
     const session = await auth()
@@ -113,13 +113,15 @@ export async function POST(request: NextRequest) {
 
     const body = await request.json()
     const normalizedBody = {
-      ...body,
       name: typeof body.name === 'string' ? body.name.trim() : body.name,
-      academicYearId: body.academicYearId,
       teacherId:
         typeof body.teacherId === 'string' && body.teacherId.trim() === ''
           ? undefined
           : body.teacherId,
+      grade:
+        typeof body.grade === 'string' && body.grade.trim() === ''
+          ? undefined
+          : body.grade,
       capacity:
         body.capacity === '' || body.capacity === null || body.capacity === undefined
           ? undefined
@@ -134,36 +136,11 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    const { name, academicYearId, teacherId, grade, capacity } = validation.data
+    const { name, teacherId, grade, capacity } = validation.data
 
     if (!session.user.schoolId) {
       return NextResponse.json(
         { error: 'School ID required' },
-        { status: 400 }
-      )
-    }
-
-    if (!academicYearId) {
-      return NextResponse.json(
-        { error: 'Academic year is required' },
-        { status: 400 }
-      )
-    }
-
-    const academicYearRecord = await prisma.academic_years.findFirst({
-      where: {
-        id: academicYearId,
-        school_id: session.user.schoolId,
-      },
-      select: {
-        id: true,
-        year: true,
-      },
-    })
-
-    if (!academicYearRecord) {
-      return NextResponse.json(
-        { error: 'Selected academic year is invalid for this school.' },
         { status: 400 }
       )
     }
@@ -175,8 +152,6 @@ export async function POST(request: NextRequest) {
         id: classId,
         schoolId: session.user.schoolId,
         name,
-        academicYear: academicYearRecord.year,
-        academicYearId: academicYearRecord.id,
         teacherId: teacherId ?? null,
         grade: grade ?? null,
         capacity: capacity ?? null,
@@ -215,7 +190,7 @@ export async function POST(request: NextRequest) {
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === 'P2002') {
         return NextResponse.json(
-          { error: 'A class with this name already exists for this academic year.' },
+          { error: 'A class with this name already exists at this school.' },
           { status: 409 }
         )
       }

@@ -5,6 +5,7 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { useSession } from 'next-auth/react'
 import { redirect } from 'next/navigation'
 import { TEACHER_NAV_ITEMS } from '@/lib/admin-nav'
+import { useConfirmDialog } from '@/lib/useConfirmDialog'
 
 interface ClassAnnouncement {
   id: string
@@ -21,6 +22,7 @@ interface TeacherClass {
 
 export default function TeacherAnnouncementsPage() {
   const { data: session, status } = useSession()
+  const { confirm } = useConfirmDialog()
   const [classes, setClasses] = useState<TeacherClass[]>([])
   const [selectedClass, setSelectedClass] = useState<string>('')
   const [announcements, setAnnouncements] = useState<ClassAnnouncement[]>([])
@@ -137,9 +139,14 @@ export default function TeacherAnnouncementsPage() {
   }
 
   const handleDelete = async (announcementId: string) => {
-    if (!confirm('Are you sure you want to delete this announcement?')) {
-      return
-    }
+    const ok = await confirm({
+      title: 'Delete announcement',
+      description: 'Are you sure you want to delete this announcement?',
+      variant: 'danger',
+      confirmLabel: 'Delete',
+      cancelLabel: 'Cancel',
+    })
+    if (!ok) return
 
     try {
       const res = await fetch(`/api/class-announcements/${announcementId}`, {

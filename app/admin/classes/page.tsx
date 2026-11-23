@@ -19,20 +19,11 @@ import swMessages from '@/messages/sw.json'
 interface ClassRow {
   id: string
   name: string
-  academicYear: number
-  academicYearId: string | null
   grade: string | null
   teacherId: string | null
   capacity?: number | null
   teacher?: { firstName: string | null; lastName: string | null } | null
   _count?: { students: number }
-}
-
-interface AcademicYear {
-  id: string
-  year: number
-  name: string
-  isCurrent: boolean
 }
 
 interface Teacher {
@@ -49,11 +40,8 @@ export default function ClassesPage() {
 
   const [classes, setClasses] = useState<ClassRow[]>([])
   const [teachers, setTeachers] = useState<Teacher[]>([])
-  const [academicYears, setAcademicYears] = useState<AcademicYear[]>([])
-  const [defaultAcademicYearId, setDefaultAcademicYearId] = useState('')
   const [loading, setLoading] = useState(true)
   const [searchTerm, setSearchTerm] = useState('')
-  const [yearFilter, setYearFilter] = useState('')
   const [currentPage, setCurrentPage] = useState(1)
   const pageSize = 10
 
@@ -64,7 +52,6 @@ export default function ClassesPage() {
   const [editingClass, setEditingClass] = useState<ClassRow | null>(null)
   const [formData, setFormData] = useState({
     name: '',
-    academicYearId: '',
     teacherId: '',
     capacity: '',
   })
@@ -131,39 +118,15 @@ export default function ClassesPage() {
     }
   }, [])
 
-  const fetchAcademicYears = useCallback(async () => {
-    try {
-      const res = await fetch('/api/terms')
-      if (!res.ok) {
-        setAcademicYears([])
-        setDefaultAcademicYearId('')
-        return
-      }
-      const data = await res.json()
-      const years = Array.isArray(data.academicYears) ? data.academicYears : []
-      setAcademicYears(years)
-      const currentYear = years.find((year: AcademicYear) => year.isCurrent)
-      const selectedId = currentYear?.id ?? years[0]?.id ?? ''
-      setDefaultAcademicYearId(selectedId)
-      setFormData((prev) => ({ ...prev, academicYearId: prev.academicYearId || selectedId }))
-    } catch (error) {
-      console.error('Failed to fetch academic years:', error)
-      setAcademicYears([])
-      setDefaultAcademicYearId('')
-    }
-  }, [])
-
   useEffect(() => {
     if (!session) return
     fetchClasses()
     fetchTeachers()
-    fetchAcademicYears()
-  }, [session, fetchClasses, fetchTeachers, fetchAcademicYears])
+  }, [session, fetchClasses, fetchTeachers])
 
   const resetForm = () => {
     setFormData({
       name: '',
-      academicYearId: defaultAcademicYearId,
       teacherId: '',
       capacity: '',
     })
@@ -177,13 +140,8 @@ export default function ClassesPage() {
       const method = editingClass ? 'PUT' : 'POST'
       const payload = {
         name: formData.name,
-        academicYearId: formData.academicYearId,
         teacherId: formData.teacherId || undefined,
         capacity: formData.capacity || undefined,
-      }
-      if (!payload.academicYearId) {
-        showToast(tAdmin('selectAcademicYear', 'Veuillez sélectionner une année scolaire'), 'error')
-        return
       }
       const res = await fetch(url, {
         method,
@@ -212,14 +170,9 @@ export default function ClassesPage() {
   }
 
   const handleEdit = (cls: ClassRow) => {
-    const resolvedAcademicYearId =
-      cls.academicYearId ||
-      academicYears.find((year) => year.year === cls.academicYear)?.id ||
-      defaultAcademicYearId
     setEditingClass(cls)
     setFormData({
       name: cls.name,
-      academicYearId: resolvedAcademicYearId,
       teacherId: cls.teacherId || '',
       capacity: cls.capacity ? String(cls.capacity) : '',
     })
@@ -238,7 +191,7 @@ export default function ClassesPage() {
       cancelLabel: tCommon('cancel', 'Cancel'),
       entity: {
         name: cls.name,
-        subtitle: String(cls.academicYear),
+        subtitle: cls.grade || undefined,
       },
       allowBackdropClose: false,
       allowEscapeClose: false,
@@ -320,15 +273,9 @@ export default function ClassesPage() {
     }
   }
 
-  const yearOptions = useMemo(() => {
-    const years = Array.from(new Set(classes.map((c) => c.academicYear))).sort((a, b) => b - a)
-    return years.map((year) => ({ value: String(year), label: String(year) }))
-  }, [classes])
-
   const filteredClasses = useMemo(() => {
     const query = searchTerm.trim().toLowerCase()
     return classes.filter((cls) => {
-      if (yearFilter && String(cls.academicYear) !== yearFilter) return false
       if (!query) return true
       const teacherName = cls.teacher
         ? `${cls.teacher.firstName || ''} ${cls.teacher.lastName || ''}`.trim().toLowerCase()
@@ -338,11 +285,10 @@ export default function ClassesPage() {
         String(cls.grade || '')
           .toLowerCase()
           .includes(query) ||
-        String(cls.academicYear).includes(query) ||
         teacherName.includes(query)
       )
     })
-  }, [classes, searchTerm, yearFilter])
+  }, [classes, searchTerm])
 
   const pageRows = useMemo(() => {
     const start = (currentPage - 1) * pageSize
@@ -356,11 +302,6 @@ export default function ClassesPage() {
         label: t('colGrade', 'Grade'),
         sortable: true,
         renderCell: (cls: ClassRow) => <span className="font-medium ui-text-primary">{cls.name}</span>,
-      },
-      {
-        key: 'academicYear',
-        label: t('colYear', 'Année'),
-        sortable: true,
       },
       {
         key: 'teacher',
@@ -431,10 +372,20 @@ export default function ClassesPage() {
               {tAdmin('classesManagement', 'Gestion des classes')}
             </h1>
             <p className="mt-1 text-sm ui-text-secondary">
-              {tAdmin('manageClasses', 'Gérez toutes les classes de votre école')}
+              {tAdmin(
+                'manageClassesPersistent',
+                'Classes are permanent. Teachers and subjects stay with the class; students move between classes at year start.'
+              )}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              className="inline-flex items-center gap-1.5"
+              onClick={() => router.push('/admin/students/year-placement')}
+            >
+              {tAdmin('yearPlacementCta', 'Year placement')}
+            </Button>
             <Button
               variant="secondary"
               className="inline-flex items-center gap-1.5"
@@ -472,18 +423,11 @@ export default function ClassesPage() {
             setCurrentPage(1)
           }}
           onPageChange={setCurrentPage}
-          filterLabel={t('filterYear', 'Année')}
-          filterOptions={[{ value: '', label: t('allYears', 'Toutes les années') }, ...yearOptions]}
-          activeFilter={yearFilter}
-          onFilterChange={(value) => {
-            setYearFilter(value)
-            setCurrentPage(1)
-          }}
           getRowActions={getRowActions}
           onRowClick={(cls) => router.push(`/admin/classes/${cls.id}`)}
           rowKey="id"
           emptyMessage={
-            searchTerm.trim() || yearFilter
+            searchTerm.trim()
               ? t('noSearchResults', 'Aucune classe ne correspond à votre recherche.')
               : tAdmin('noClasses', 'Aucune classe trouvée. Cliquez sur « Ajouter une classe » pour en créer une.')
           }
@@ -505,19 +449,12 @@ export default function ClassesPage() {
                 required
                 placeholder={tAdmin('egGrade', 'ex. : Grade 5A')}
               />
-              <Select
-                label={tAdmin('academicYear', 'Année scolaire')}
-                value={formData.academicYearId}
-                onChange={(e) => setFormData({ ...formData, academicYearId: e.target.value })}
-                required
-              >
-                <option value="">{tAdmin('selectAcademicYear', 'Sélectionner une année scolaire')}</option>
-                {academicYears.map((year) => (
-                  <option key={year.id} value={year.id}>
-                    {year.name} ({year.year})
-                  </option>
-                ))}
-              </Select>
+              <p className="text-xs ui-text-secondary">
+                {tAdmin(
+                  'classPersistentHint',
+                  'Les classes sont permanentes. Réutilisez-les chaque année et placez les élèves via le placement annuel.'
+                )}
+              </p>
               <Select
                 label={tAdmin('classTeacher', 'Enseignant de classe')}
                 value={formData.teacherId}
@@ -578,7 +515,7 @@ export default function ClassesPage() {
                 <p className="text-sm ui-text-secondary">
                   {tAdmin(
                     'classesTemplateHelp',
-                    'Téléchargez le modèle Excel, remplissez les détails de la classe, puis importez-le ici.'
+                    'Téléchargez le modèle Excel (nom, enseignant, capacité — sans année scolaire), puis importez-le ici.'
                   )}
                 </p>
               </div>

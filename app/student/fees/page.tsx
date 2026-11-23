@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { MaterialIcon } from '@/components/ui/MaterialIcon'
 import { STUDENT_NAV_ITEMS } from '@/lib/admin-nav'
 import { useStudentUi } from '@/lib/use-student-ui'
+import { useAlert } from '@/lib/useAlertDialog'
 
 interface Invoice {
   id: string
@@ -39,6 +40,7 @@ function formatUSD(amount: number): string {
 export default function StudentFeesPaymentPage() {
   const { data: session, status } = useSession()
   const { locale, tStudent } = useStudentUi()
+  const { showAlert } = useAlert()
   const [invoices, setInvoices] = useState<Invoice[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -92,11 +94,13 @@ export default function StudentFeesPaymentPage() {
       })
       const data = await res.json()
       if (!res.ok) {
-        alert(
-          tStudent('paymentError', 'Payment Error: {error}', {
+        await showAlert({
+          title: tStudent('paymentErrorTitle', 'Payment Error'),
+          message: tStudent('paymentError', 'Payment Error: {error}', {
             error: data.error || tStudent('failedInitiatePayment', 'Failed to initiate payment. Please try again.'),
-          })
-        )
+          }),
+          variant: 'error',
+        })
         setPayingInvoice(null)
         return
       }
@@ -104,7 +108,11 @@ export default function StudentFeesPaymentPage() {
         window.location.href = data.url
       }
     } catch {
-      alert(tStudent('failedInitiatePayment', 'Failed to initiate payment. Please try again.'))
+      await showAlert({
+        title: tStudent('paymentErrorTitle', 'Payment Error'),
+        message: tStudent('failedInitiatePayment', 'Failed to initiate payment. Please try again.'),
+        variant: 'error',
+      })
       setPayingInvoice(null)
     }
   }

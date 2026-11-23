@@ -7,6 +7,7 @@ import { LocaleProvider } from '@/lib/locale-context'
 import { CurrencyProvider } from '@/lib/currency-context'
 import { ConfirmDialogProvider } from '@/lib/useConfirmDialog'
 import { AlertDialogProvider } from '@/lib/useAlertDialog'
+import { PromptDialogProvider } from '@/lib/usePromptDialog'
 
 export function Providers({ 
   children, 
@@ -21,9 +22,11 @@ export function Providers({
         <CurrencyProvider>
           <ConfirmDialogProvider>
             <AlertDialogProvider>
-              <ToastProvider>
-                {children}
-              </ToastProvider>
+              <PromptDialogProvider>
+                <ToastProvider>
+                  {children}
+                </ToastProvider>
+              </PromptDialogProvider>
             </AlertDialogProvider>
           </ConfirmDialogProvider>
         </CurrencyProvider>

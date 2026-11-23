@@ -63,7 +63,7 @@ export async function GET(
   }
 }
 
-// PUT /api/classes/[id] - Update class
+// PUT /api/classes/[id] - Update class (persistent — does not set academic year)
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -95,13 +95,15 @@ export async function PUT(
     }
 
     const normalizedBody = {
-      ...body,
       name: typeof body.name === 'string' ? body.name.trim() : body.name,
-      academicYearId: body.academicYearId,
       teacherId:
         typeof body.teacherId === 'string' && body.teacherId.trim() === ''
           ? undefined
           : body.teacherId,
+      grade:
+        typeof body.grade === 'string' && body.grade.trim() === ''
+          ? undefined
+          : body.grade,
       capacity:
         body.capacity === '' || body.capacity === null || body.capacity === undefined
           ? undefined
@@ -114,26 +116,7 @@ export async function PUT(
       return NextResponse.json({ error: validation.error.issues }, { status: 400 })
     }
 
-    const { name, academicYearId, teacherId, grade, capacity } = validation.data
-
-    if (!academicYearId) {
-      return NextResponse.json({ error: 'Academic year is required' }, { status: 400 })
-    }
-
-    const academicYearRecord = await prisma.academic_years.findFirst({
-      where: {
-        id: academicYearId,
-        school_id: session.user.schoolId,
-      },
-      select: {
-        id: true,
-        year: true,
-      },
-    })
-
-    if (!academicYearRecord) {
-      return NextResponse.json({ error: 'Selected academic year is invalid for this school.' }, { status: 400 })
-    }
+    const { name, teacherId, grade, capacity } = validation.data
 
     if (teacherId) {
       const teacher = await prisma.user.findFirst({
@@ -150,19 +133,15 @@ export async function PUT(
       }
     }
 
-    await prisma.$executeRaw`
-      UPDATE classes
-      SET
-        name = ${name},
-        academic_year_id = ${academicYearRecord.id},
-        academic_year = ${academicYearRecord.year},
-        grade = ${grade ?? null},
-        capacity = ${capacity ?? null},
-        teacher_id = ${teacherId ?? null},
-        updated_at = NOW()
-      WHERE id = ${classId}
-        AND school_id = ${session.user.schoolId}
-    `
+    await prisma.class.update({
+      where: { id: classId },
+      data: {
+        name,
+        grade: grade ?? null,
+        capacity: capacity ?? null,
+        teacherId: teacherId ?? null,
+      },
+    })
 
     const classData = await prisma.class.findUnique({
       where: { id: classId },
@@ -202,7 +181,7 @@ export async function PUT(
     if (error instanceof Prisma.PrismaClientKnownRequestError) {
       if (error.code === 'P2002') {
         return NextResponse.json(
-          { error: 'A class with this name already exists for this academic year.' },
+          { error: 'A class with this name already exists at this school.' },
           { status: 409 }
         )
       }

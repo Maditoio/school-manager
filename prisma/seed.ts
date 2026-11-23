@@ -179,14 +179,28 @@ async function main() {
 
   console.log('✅ Created Parent:', parent.email)
 
-  // Create Class
+  // Create persistent Unassigned + Grade 5A classrooms (no academic year on class)
+  await prisma.class.upsert({
+    where: {
+      schoolId_name: {
+        schoolId: school.id,
+        name: 'Unassigned',
+      },
+    },
+    update: {},
+    create: {
+      name: 'Unassigned',
+      grade: 'Unassigned',
+      schoolId: school.id,
+    },
+  })
+
   const classData = await prisma.class.upsert({
     where: { id: '660e8400-e29b-41d4-a716-446655440000' },
     update: {},
     create: {
       id: '660e8400-e29b-41d4-a716-446655440000',
       name: 'Grade 5A',
-      academicYear,
       grade: '5',
       schoolId: school.id,
       teacherId: teacher.id,

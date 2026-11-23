@@ -37,7 +37,7 @@ type OverviewResponse = {
     name: string
     grade: string | null
     capacity: number | null
-    academicYear: number
+    academicYear: number | null
     academicYearId: string | null
     academicYearName: string | null
     teacherId: string | null
@@ -509,7 +509,6 @@ export default function ClassOverviewPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           name: editForm.name.trim(),
-          academicYearId: data.class.academicYearId,
           teacherId: editForm.teacherId || undefined,
           capacity: editForm.capacity || undefined,
         }),
@@ -641,12 +640,9 @@ export default function ClassOverviewPage() {
               }
               meta={
                 <span>
-                  {[
-                    data.class.academicYearName || String(data.class.academicYear),
-                    titulaire ? `${t('homeroom', 'Titulaire')} : ${titulaire}` : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
+                  {titulaire
+                    ? `${t('homeroom', 'Titulaire')} : ${titulaire}`
+                    : t('noHomeroom', 'Aucun titulaire')}
                 </span>
               }
               actions={<ActionMenu label={t('moreActions', "Plus d'actions")} items={menuItems} />}

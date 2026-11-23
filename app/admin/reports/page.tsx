@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
+import JSZip from 'jszip'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { useSession } from 'next-auth/react'
 import { redirect } from 'next/navigation'
@@ -61,6 +62,27 @@ function gradeBadgeClass(g: string | null): string {
 function ordinal(n: number): string {
   const s = ['th', 'st', 'nd', 'rd'], v = n % 100
   return n + (s[(v - 20) % 10] || s[v] || s[0])
+}
+function safeReportFileName(parts: Array<string | null | undefined>): string {
+  const raw = parts.filter(Boolean).join('_') || 'report'
+  return raw.replace(/[^\w.\-]+/g, '_').replace(/_+/g, '_').slice(0, 120)
+}
+function downloadBlob(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  document.body.appendChild(a)
+  a.click()
+  a.remove()
+  URL.revokeObjectURL(url)
+}
+function wrapColorThemeReportHtml(innerHtml: string, tpl: TemplateDef, title: string): string {
+  return `<!DOCTYPE html><html><head><meta charset="UTF-8">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<title>${title}</title>
+<style>*{box-sizing:border-box;margin:0;padding:0;}body{font-family:'Inter',sans-serif;font-size:13px;background:white;}@page{size:A4;margin:0;}${buildReportCSS(tpl)}</style>
+</head><body>${innerHtml}</body></html>`
 }
 
 /* ─── CSS builder (template-aware) ──────────────────────────────────── */
@@ -427,6 +449,7 @@ export default function ReportsPage() {
   // Used for Download All (color-theme path renders all cards off-screen)
   const downloadAllRef = useRef<HTMLDivElement>(null)
   const [downloadingAll, setDownloadingAll] = useState(false)
+  const [zippingAll, setZippingAll] = useState(false)
 
   if (status === 'loading') return null
   if (!session) redirect('/login')
@@ -688,6 +711,82 @@ export default function ReportsPage() {
     setTimeout(() => { w.print() }, 700)
   }, [allReports, activeDbTemplateId, isFinal, templateId]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ── Download all reports as a ZIP of HTML files ─────────────────────
+  // eslint-disable-next-line react-hooks/rules-of-hooks
+  const handleDownloadZip = useCallback(async () => {
+    if (allReports.length === 0) return
+    setZippingAll(true)
+    try {
+      const zip = new JSZip()
+      const termLabel = allReports[0]?.term?.name ?? (isFinal ? 'Final_Year' : 'All_Terms')
+      const className = allReports[0]?.student.class.name ?? 'Class'
+      const usedNames = new Set<string>()
+
+      const uniqueName = (base: string) => {
+        let name = `${base}.html`
+        let n = 2
+        while (usedNames.has(name)) {
+          name = `${base}_${n}.html`
+          n += 1
+        }
+        usedNames.add(name)
+        return name
+      }
+
+      if (activeDbTemplateId) {
+        for (const report of allReports) {
+          const params = new URLSearchParams({ templateId: activeDbTemplateId, studentId: report.student.id })
+          if (report.term?.id && !isFinal) params.set('termId', report.term.id)
+          const res = await fetch(`/api/report-templates/preview?${params}`)
+          const html = await res.text()
+          const base = safeReportFileName([
+            report.student.admissionNumber,
+            report.student.firstName,
+            report.student.lastName,
+            report.term?.name ?? (isFinal ? 'Final_Year' : 'All_Terms'),
+          ])
+          zip.file(uniqueName(base), html)
+        }
+      } else {
+        // Wait one frame so the off-screen Download All render has mounted
+        await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+        const tpl = REPORT_TEMPLATES.find(t => t.id === templateId) ?? REPORT_TEMPLATES[0]
+        const wraps = downloadAllRef.current
+          ? Array.from(downloadAllRef.current.children) as HTMLElement[]
+          : []
+        if (wraps.length === 0) {
+          throw new Error('Report cards are still rendering. Try Download ZIP again in a moment.')
+        }
+        for (let i = 0; i < allReports.length; i++) {
+          const report = allReports[i]
+          const inner = wraps[i]?.innerHTML ?? ''
+          if (!inner) continue
+          const termStr = report.term?.name ?? (isFinal ? 'Final_Year' : 'All_Terms')
+          const title = `Report_${report.student.firstName}_${report.student.lastName}_${termStr}`
+          const html = wrapColorThemeReportHtml(inner, tpl, title)
+          const base = safeReportFileName([
+            report.student.admissionNumber,
+            report.student.firstName,
+            report.student.lastName,
+            termStr,
+          ])
+          zip.file(uniqueName(base), html)
+        }
+      }
+
+      const blob = await zip.generateAsync({ type: 'blob' })
+      const zipName = safeReportFileName([className, termLabel, 'reports']) + '.zip'
+      downloadBlob(blob, zipName)
+    } catch (e: unknown) {
+      setError(e instanceof Error ? e.message : 'Failed to create ZIP')
+    } finally {
+      setZippingAll(false)
+    }
+  }, [allReports, activeDbTemplateId, isFinal, templateId])
+
+  const selectClassName =
+    'w-full h-9 border ui-border rounded-md px-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-[var(--color-brand,#635bff)] ui-bg-base ui-text-primary disabled:opacity-50 disabled:cursor-not-allowed'
+
   return (
     <DashboardLayout
       user={{ name: session.user?.name ?? '', role: session.user?.role ?? '', email: session.user?.email ?? '' }}
@@ -725,12 +824,12 @@ export default function ReportsPage() {
           {/* ── Filter panel ──────────────────────────────────────── */}
           <div className="ui-bg-base rounded-lg border ui-border p-5 shadow-sm">
             <h2 className="text-xs font-semibold ui-text-secondary uppercase tracking-wide mb-4">Select Report</h2>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
 
-              <div>
-                <label className="block text-xs font-medium ui-text-secondary mb-1">Academic Year</label>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+              <div className="flex flex-col gap-1.5">
+                <label className="block text-[11px] font-medium uppercase tracking-[0.07em] ui-text-secondary">Academic Year</label>
                 <select
-                  className="w-full border ui-border rounded-md px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ui-bg-base ui-text-primary"
+                  className={selectClassName}
                   value={selectedYear}
                   onChange={e => { setSelectedYear(e.target.value); setSelectedTerm(''); setReportData(null); setAllReports([]) }}
                 >
@@ -741,10 +840,10 @@ export default function ReportsPage() {
                 </select>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium ui-text-secondary mb-1">Term</label>
+              <div className="flex flex-col gap-1.5">
+                <label className="block text-[11px] font-medium uppercase tracking-[0.07em] ui-text-secondary">Term</label>
                 <select
-                  className="w-full border ui-border rounded-md px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ui-bg-base ui-text-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                  className={selectClassName}
                   value={selectedTerm}
                   onChange={e => { setSelectedTerm(e.target.value); setIsFinal(false); setReportData(null); setAllReports([]) }}
                   disabled={!selectedYear || isFinal || filteredTerms.length === 0}
@@ -756,10 +855,10 @@ export default function ReportsPage() {
                 </select>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium ui-text-secondary mb-1">Class</label>
+              <div className="flex flex-col gap-1.5">
+                <label className="block text-[11px] font-medium uppercase tracking-[0.07em] ui-text-secondary">Class</label>
                 <select
-                  className="w-full border ui-border rounded-md px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ui-bg-base ui-text-primary"
+                  className={selectClassName}
                   value={selectedClass}
                   onChange={e => { setSelectedClass(e.target.value); setSelectedStudent(''); setReportData(null); setAllReports([]) }}
                 >
@@ -770,10 +869,10 @@ export default function ReportsPage() {
                 </select>
               </div>
 
-              <div>
-                <label className="block text-xs font-medium ui-text-secondary mb-1">Student</label>
+              <div className="flex flex-col gap-1.5">
+                <label className="block text-[11px] font-medium uppercase tracking-[0.07em] ui-text-secondary">Student</label>
                 <select
-                  className="w-full border ui-border rounded-md px-2.5 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500 ui-bg-base ui-text-primary disabled:opacity-50 disabled:cursor-not-allowed"
+                  className={selectClassName}
                   value={selectedStudent}
                   onChange={e => { setSelectedStudent(e.target.value); setReportData(null); setAllReports([]) }}
                   disabled={!selectedClass}
@@ -784,30 +883,30 @@ export default function ReportsPage() {
                   ))}
                 </select>
               </div>
+            </div>
 
-              <div className="flex flex-col justify-end gap-2">
-                <label className="flex items-center gap-2 text-xs ui-text-secondary cursor-pointer select-none">
-                  <input
-                    type="checkbox" checked={isFinal}
-                    onChange={e => { setIsFinal(e.target.checked); if (e.target.checked) setSelectedTerm(''); setReportData(null); setAllReports([]) }}
-                    className="rounded border-gray-300"
-                  />
-                  Final year report
-                </label>
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <label className="inline-flex h-9 items-center gap-2 text-sm ui-text-secondary cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  checked={isFinal}
+                  onChange={e => { setIsFinal(e.target.checked); if (e.target.checked) setSelectedTerm(''); setReportData(null); setAllReports([]) }}
+                  className="rounded border ui-border"
+                />
+                Final year report
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
                 <button
                   onClick={handleGenerate}
                   disabled={!selectedStudent || loading}
-                  className="w-full px-3 py-1.5 bg-indigo-600 text-white text-xs font-medium rounded-md hover:bg-indigo-700 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  className="h-9 px-4 bg-[var(--color-brand,#635bff)] text-white text-sm font-medium rounded-md hover:bg-[var(--color-brand-hover,#5146e8)] disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-[0.97]"
                 >
                   {loading ? 'Loading…' : 'Generate'}
                 </button>
-              </div>
-
-              <div className="flex flex-col justify-end">
                 <button
                   onClick={handleGenerateAll}
                   disabled={!selectedClass || students.length === 0 || batchLoading}
-                  className="w-full px-3 py-1.5 border border-indigo-600 text-indigo-600 dark:text-indigo-400 dark:border-indigo-400 text-xs font-medium rounded-md hover:bg-indigo-600 hover:text-white dark:hover:bg-indigo-500 dark:hover:border-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                  className="h-9 px-4 border border-[var(--color-brand,#635bff)] text-[var(--color-brand,#635bff)] text-sm font-medium rounded-md hover:bg-[var(--color-brand-light,#f0effe)] disabled:opacity-40 disabled:cursor-not-allowed transition-all active:scale-[0.97]"
                 >
                   {batchLoading
                     ? `${batchProgress.done}/${batchProgress.total}…`
@@ -840,9 +939,19 @@ export default function ReportsPage() {
                     Executive Summary
                   </button>
                   <button
+                    onClick={handleDownloadZip}
+                    disabled={zippingAll}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-[var(--color-brand,#635bff)] text-[var(--color-brand,#635bff)] text-xs font-medium rounded-md hover:bg-[var(--color-brand-light,#f0effe)] disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />
+                    </svg>
+                    {zippingAll ? 'Zipping…' : `Download ZIP (${allReports.length})`}
+                  </button>
+                  <button
                     onClick={handleDownloadAll}
                     disabled={downloadingAll}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 text-white text-xs font-medium rounded-md hover:bg-indigo-700 disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-[var(--color-brand,#635bff)] text-white text-xs font-medium rounded-md hover:bg-[var(--color-brand-hover,#5146e8)] disabled:opacity-60 disabled:cursor-not-allowed transition-colors"
                   >
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M21 15v4a2 2 0 01-2 2H5a2 2 0 01-2-2v-4" /><polyline points="7 10 12 15 17 10" /><line x1="12" y1="15" x2="12" y2="3" />

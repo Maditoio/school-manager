@@ -598,7 +598,7 @@ export default function AdminSettingsPage() {
 
   const toggleClass = (on: boolean) =>
     `relative inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors ${
-      on ? 'bg-[#635bff]' : 'bg-[#e0e6ed]'
+      on ? 'bg-[#635bff]' : 'bg-(--border-subtle)'
     }`
 
   return (
@@ -618,11 +618,11 @@ export default function AdminSettingsPage() {
           </p>
         </div>
 
-        <div className="overflow-hidden rounded-[10px] border border-[#e0e6ed] bg-white">
+        <div className="overflow-hidden rounded-[10px] border border-(--border-subtle) bg-(--surface)">
           <div
             role="tablist"
             aria-label={t('Settings sections')}
-            className="flex gap-1 overflow-x-auto border-b border-[#e0e6ed] bg-[#f6f9fc] px-2 pt-2"
+            className="flex gap-1 overflow-x-auto border-b border-(--border-subtle) bg-(--background) px-2 pt-2"
           >
             {settingsPanels.map((panel) => {
               const isActive = activePanel === panel.id
@@ -637,8 +637,8 @@ export default function AdminSettingsPage() {
                   onClick={() => setActivePanel(panel.id)}
                   className={`shrink-0 rounded-t-[6px] border border-b-0 px-4 py-2.5 text-[0.75rem] font-semibold uppercase tracking-[0.07em] transition-colors ${
                     isActive
-                      ? 'border-[#e0e6ed] bg-white text-[#635bff]'
-                      : 'border-transparent bg-transparent text-[#8898aa] hover:bg-white/70 hover:text-[#0a2540]'
+                      ? 'border-(--border-subtle) bg-(--surface) text-[#635bff]'
+                      : 'border-transparent bg-transparent ui-text-secondary hover:bg-(--surface-soft) hover:ui-text-primary'
                   }`}
                 >
                   {panel.label}
@@ -655,11 +655,11 @@ export default function AdminSettingsPage() {
               aria-labelledby="settings-tab-academic"
               className="space-y-4"
             >
-              <div className="rounded-[10px] border border-[#e0e6ed] bg-white px-4 py-3 sm:px-5">
+              <div className="rounded-[10px] border border-(--border-subtle) bg-(--surface) px-4 py-3 sm:px-5">
                 <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex flex-wrap gap-x-6 gap-y-2 text-sm">
                     <div>
-                      <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.07em] text-[#8898aa]">
+                      <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.07em] ui-text-secondary">
                         {t('Current year')}
                       </p>
                       <p className="mt-0.5 font-semibold ui-text-primary">
@@ -667,7 +667,7 @@ export default function AdminSettingsPage() {
                       </p>
                     </div>
                     <div>
-                      <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.07em] text-[#8898aa]">
+                      <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.07em] ui-text-secondary">
                         {t('Current term')}
                       </p>
                       <p className="mt-0.5 font-semibold ui-text-primary">
@@ -677,7 +677,7 @@ export default function AdminSettingsPage() {
                       </p>
                     </div>
                     <div>
-                      <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.07em] text-[#8898aa]">
+                      <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.07em] ui-text-secondary">
                         {t('Pass mark')}
                       </p>
                       {!passMarkEditing ? (
@@ -703,7 +703,7 @@ export default function AdminSettingsPage() {
                             step={1}
                             value={minimumPassRateInput}
                             onChange={(e) => setMinimumPassRateInput(e.target.value)}
-                            className="w-20 rounded-[6px] border border-[#e0e6ed] px-2 py-1 text-sm ui-text-primary focus:outline-none focus:ring-2 focus:ring-[#635bff]/30"
+                            className="w-20 rounded-[6px] border border-(--border-subtle) bg-(--field-bg) px-2 py-1 text-sm ui-text-primary focus:outline-none focus:ring-2 focus:ring-[#635bff]/30"
                             aria-label={t('Minimum pass mark (%)')}
                           />
                           <Button
@@ -731,10 +731,19 @@ export default function AdminSettingsPage() {
                     {t('Terms belong to a school year. Set Current activates school-wide use; Lock freezes records for that term.')}
                   </p>
                 </div>
+                <p className="mt-3 text-sm ui-text-secondary">
+                  {t('Classes stay permanent across years. When a new year starts, place students (promote, remain, or graduate) instead of recreating classes.')}{' '}
+                  <a
+                    href="/admin/students/year-placement"
+                    className="font-medium text-[#635bff] hover:text-[#5146e8]"
+                  >
+                    {t('Open year placement')} →
+                  </a>
+                </p>
               </div>
 
-              <div className="rounded-[10px] border border-[#e0e6ed] bg-white">
-                <div className="flex flex-col gap-3 border-b border-[#e0e6ed] px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
+              <div className="rounded-[10px] border border-(--border-subtle) bg-(--surface)">
+                <div className="flex flex-col gap-3 border-b border-(--border-subtle) px-4 py-3 sm:flex-row sm:items-center sm:justify-between sm:px-5">
                   <div>
                     <h3 className="text-[0.875rem] font-semibold ui-text-primary">
                       {t('Academic Years & Terms')}
@@ -766,7 +775,7 @@ export default function AdminSettingsPage() {
                 </div>
 
                 {academicComposer !== 'closed' && (
-                  <div className="border-b border-[#e0e6ed] bg-[#f6f9fc] px-4 py-4 sm:px-5">
+                  <div className="border-b border-(--border-subtle) bg-(--background) px-4 py-4 sm:px-5">
                     <div className="mb-3 flex items-center justify-between gap-3">
                       <p className="text-sm font-semibold ui-text-primary">
                         {academicComposer === 'year' ? t('Create academic year') : t('Add term to year')}
@@ -911,7 +920,7 @@ export default function AdminSettingsPage() {
                           return (
                             <Fragment key={year.id}>
                               <tr
-                                className={isExpanded ? 'bg-[#f0effe]' : 'bg-[#fafbfc]'}
+                                className={isExpanded ? 'bg-(--accent-soft)' : 'bg-(--surface-soft)'}
                                 style={{ cursor: 'pointer' }}
                                 onClick={() => toggleYearExpanded(year.id)}
                                 aria-expanded={isExpanded}
@@ -921,11 +930,11 @@ export default function AdminSettingsPage() {
                                     {isExpanded ? (
                                       <ChevronDown className="h-4 w-4 shrink-0 text-[#635bff]" aria-hidden />
                                     ) : (
-                                      <ChevronRight className="h-4 w-4 shrink-0 text-[#8898aa]" aria-hidden />
+                                      <ChevronRight className="h-4 w-4 shrink-0 ui-text-secondary" aria-hidden />
                                     )}
                                     <span>
                                       {year.year}
-                                      <span className="ml-2 text-[0.6875rem] font-medium uppercase tracking-[0.07em] text-[#8898aa]">
+                                      <span className="ml-2 text-[0.6875rem] font-medium uppercase tracking-[0.07em] ui-text-secondary">
                                         {year.terms.length}/6 {t('terms')}
                                       </span>
                                     </span>
@@ -1103,7 +1112,7 @@ export default function AdminSettingsPage() {
                           className={toggleClass(autoInvoiceEnabled)}
                         >
                           <span
-                            className={`inline-block h-4 w-4 rounded-full bg-white transition-transform ${
+                            className={`inline-block h-4 w-4 rounded-full bg-[#ffffff] shadow-sm transition-transform ${
                               autoInvoiceEnabled ? 'translate-x-6' : 'translate-x-1'
                             }`}
                           />
@@ -1122,7 +1131,7 @@ export default function AdminSettingsPage() {
                             max={28}
                             value={invoiceDayOfMonth}
                             onChange={(e) => setInvoiceDayOfMonth(Number(e.target.value))}
-                            className="w-full rounded-[6px] border border-[#e0e6ed] bg-white px-3 py-2 text-sm ui-text-primary focus:outline-none focus:ring-2 focus:ring-[#635bff]/30"
+                            className="w-full rounded-[6px] border border-(--border-subtle) bg-(--field-bg) px-3 py-2 text-sm ui-text-primary focus:outline-none focus:ring-2 focus:ring-[#635bff]/30"
                           />
                           <p className="mt-1 text-xs ui-text-secondary">{t('Day invoices are created (1–28)')}</p>
                         </div>
@@ -1136,7 +1145,7 @@ export default function AdminSettingsPage() {
                             max={28}
                             value={feesDueDayOfMonth}
                             onChange={(e) => setFeesDueDayOfMonth(Number(e.target.value))}
-                            className="w-full rounded-[6px] border border-[#e0e6ed] bg-white px-3 py-2 text-sm ui-text-primary focus:outline-none focus:ring-2 focus:ring-[#635bff]/30"
+                            className="w-full rounded-[6px] border border-(--border-subtle) bg-(--field-bg) px-3 py-2 text-sm ui-text-primary focus:outline-none focus:ring-2 focus:ring-[#635bff]/30"
                           />
                           <p className="mt-1 text-xs ui-text-secondary">{t('Payment due day (1–28)')}</p>
                         </div>
@@ -1163,7 +1172,7 @@ export default function AdminSettingsPage() {
                               className={`rounded-[6px] px-2 py-1.5 text-xs font-medium border transition-colors ${
                                 active
                                   ? 'bg-[#635bff] text-white border-[#635bff]'
-                                  : 'bg-white text-[#8898aa] border-[#e0e6ed] hover:border-[#635bff] hover:text-[#635bff]'
+                                  : 'bg-(--surface) ui-text-secondary border-(--border-subtle) hover:border-[#635bff] hover:text-[#635bff]'
                               }`}
                             >
                               {name}
@@ -1231,7 +1240,7 @@ export default function AdminSettingsPage() {
                         type="file"
                         accept="image/png,image/jpeg,image/gif,image/svg+xml,image/webp"
                         onChange={handleLogoFileChange}
-                        className="block w-full text-xs ui-text-secondary file:mr-2 file:py-1.5 file:px-3 file:rounded-[6px] file:border-0 file:text-xs file:font-medium file:bg-[#f0effe] file:text-[#635bff] hover:file:bg-[#e8e6ff] cursor-pointer"
+                        className="block w-full text-xs ui-text-secondary file:mr-2 file:py-1.5 file:px-3 file:rounded-[6px] file:border-0 file:text-xs file:font-medium file:bg-(--accent-soft) file:text-[#635bff] hover:file:opacity-90 cursor-pointer"
                       />
                       {logoFile && (
                         <p className="mt-1 text-xs text-[#1b8a5a]">✓ {logoFile.name}</p>
@@ -1303,7 +1312,7 @@ export default function AdminSettingsPage() {
                       }`}
                     >
                       <span
-                        className={`inline-block h-4 w-4 rounded-full bg-white transition-transform ${
+                        className={`inline-block h-4 w-4 rounded-full bg-[#ffffff] shadow-sm transition-transform ${
                           allowCrossSchoolCourses ? 'translate-x-6' : 'translate-x-1'
                         }`}
                       />

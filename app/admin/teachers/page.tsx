@@ -1,6 +1,7 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useLayoutEffect, useRef } from 'react'
+import { createPortal } from 'react-dom'
 import { Download, Upload, UserPlus } from 'lucide-react'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { Card } from '@/components/ui/Card'
@@ -11,6 +12,29 @@ import { redirect } from 'next/navigation'
 import { useToast } from '@/components/ui/Toast'
 import { ADMIN_NAV_ITEMS } from '@/lib/admin-nav'
 import { useAdminUi } from '@/lib/use-admin-ui'
+import { useConfirmDialog } from '@/lib/useConfirmDialog'
+import { usePromptDialog } from '@/lib/usePromptDialog'
+
+function placeFixedMenu(
+  buttonRect: DOMRect,
+  menuWidth: number,
+  menuHeight: number
+): { top: number; left: number } {
+  const gap = 6
+  const padding = 8
+  let left = Math.min(
+    Math.max(padding, buttonRect.right - menuWidth),
+    window.innerWidth - menuWidth - padding
+  )
+  let top = buttonRect.bottom + gap
+  if (
+    top + menuHeight > window.innerHeight - padding &&
+    buttonRect.top - gap - menuHeight >= padding
+  ) {
+    top = buttonRect.top - gap - menuHeight
+  }
+  return { top, left }
+}
 
 interface Teacher {
   id: string
@@ -31,6 +55,8 @@ function isSystemEmail(email: string) {
 export default function TeachersPage() {
   const { data: session, status } = useSession()
   const { showToast } = useToast()
+  const { confirm } = useConfirmDialog()
+  const { prompt } = usePromptDialog()
   const { tAdmin, tCommon } = useAdminUi()
   const [teachers, setTeachers] = useState<Teacher[]>([])
   const [loading, setLoading] = useState(true)
@@ -39,7 +65,15 @@ export default function TeachersPage() {
   const [bulkUploadLoading, setBulkUploadLoading] = useState(false)
   const [bulkUploadErrors, setBulkUploadErrors] = useState<Array<{ row: number; error: string }>>([])
   const [openActionMenuId, setOpenActionMenuId] = useState<string | null>(null)
-  const [menuPosition, setMenuPosition] = useState<{ top: number; right: number } | null>(null)
+  const [menuPosition, setMenuPosition] = useState<{
+    top: number
+    left: number
+    ready: boolean
+    buttonRect: { top: number; bottom: number; left: number; right: number }
+  } | null>(null)
+  const [menuPortalReady, setMenuPortalReady] = useState(false)
+  const menuContainerRef = useRef<HTMLDivElement | null>(null)
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null)
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'Available' | 'Away'>('ALL')
   const [searchQuery, setSearchQuery] = useState('')
   const [formData, setFormData] = useState({
@@ -50,6 +84,11 @@ export default function TeachersPage() {
     phone: '',
     password: '',
   })
+
+  const closeActionMenu = () => {
+    setOpenActionMenuId(null)
+    setMenuPosition(null)
+  }
 
   useEffect(() => {
     if (status === 'unauthenticated') {
@@ -67,12 +106,51 @@ export default function TeachersPage() {
   }, [session])
 
   useEffect(() => {
-    const close = () => { setOpenActionMenuId(null); setMenuPosition(null) }
-    window.addEventListener('scroll', close, true)
-    window.addEventListener('resize', close)
+    setMenuPortalReady(true)
+  }, [])
+
+  useLayoutEffect(() => {
+    if (!menuPosition || !menuContainerRef.current) return
+
+    const menu = menuContainerRef.current
+    const buttonRect = new DOMRect(
+      menuPosition.buttonRect.left,
+      menuPosition.buttonRect.top,
+      menuPosition.buttonRect.right - menuPosition.buttonRect.left,
+      menuPosition.buttonRect.bottom - menuPosition.buttonRect.top
+    )
+    const next = placeFixedMenu(buttonRect, menu.offsetWidth, menu.offsetHeight)
+    if (
+      !menuPosition.ready ||
+      next.top !== menuPosition.top ||
+      next.left !== menuPosition.left
+    ) {
+      setMenuPosition((prev) => (prev ? { ...prev, ...next, ready: true } : prev))
+    }
+  }, [menuPosition])
+
+  useEffect(() => {
+    const handleDocumentClick = (event: MouseEvent) => {
+      const target = event.target as Node
+      if (menuContainerRef.current?.contains(target) || menuTriggerRef.current?.contains(target)) {
+        return
+      }
+      closeActionMenu()
+    }
+
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeActionMenu()
+    }
+
+    document.addEventListener('mousedown', handleDocumentClick)
+    document.addEventListener('keydown', handleEscape)
+    window.addEventListener('scroll', closeActionMenu, true)
+    window.addEventListener('resize', closeActionMenu)
     return () => {
-      window.removeEventListener('scroll', close, true)
-      window.removeEventListener('resize', close)
+      document.removeEventListener('mousedown', handleDocumentClick)
+      document.removeEventListener('keydown', handleEscape)
+      window.removeEventListener('scroll', closeActionMenu, true)
+      window.removeEventListener('resize', closeActionMenu)
     }
   }, [])
 
@@ -215,8 +293,15 @@ export default function TeachersPage() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm(tAdmin('confirmDeleteTeacher', 'Are you sure you want to delete this teacher?'))) return
-    
+    const ok = await confirm({
+      title: tAdmin('deleteTeacher', 'Delete teacher'),
+      description: tAdmin('confirmDeleteTeacher', 'Are you sure you want to delete this teacher?'),
+      variant: 'danger',
+      confirmLabel: tCommon('delete', 'Delete'),
+      cancelLabel: tCommon('cancel', 'Cancel'),
+    })
+    if (!ok) return
+
     try {
       const res = await fetch(`/api/users/${id}`, { method: 'DELETE' })
       if (res.ok) {
@@ -230,15 +315,16 @@ export default function TeachersPage() {
   }
 
   const handleResetPassword = async (teacher: Teacher) => {
-    const newPassword = prompt(
-      `${tAdmin('resetPassword', 'Reset Password')}: ${teacher.firstName} ${teacher.lastName} (${tAdmin('passwordMin6', 'Password must be at least 6 characters')})`
-    )
+    const newPassword = await prompt({
+      title: tAdmin('resetPassword', 'Reset Password'),
+      description: `${teacher.firstName} ${teacher.lastName}`,
+      label: tAdmin('temporaryPassword', 'Temporary password'),
+      placeholder: tAdmin('passwordMin6', 'Password must be at least 6 characters'),
+      inputType: 'password',
+      minLength: 6,
+      confirmLabel: tAdmin('resetPassword', 'Reset Password'),
+    })
     if (!newPassword) return
-
-    if (newPassword.length < 6) {
-      showToast(tAdmin('passwordMin6', 'Password must be at least 6 characters'), 'error')
-      return
-    }
 
     try {
       const res = await fetch(`/api/users/${teacher.id}/reset-password`, {
@@ -449,7 +535,7 @@ export default function TeachersPage() {
             </div>
           </div>
         ) : filteredTeachers.length > 0 ? (
-          <div className="rounded-xl border border-(--border-subtle) bg-(--surface) teachers-no-hover" onClick={() => { setOpenActionMenuId(null); setMenuPosition(null) }}>
+          <div className="rounded-xl border border-(--border-subtle) bg-(--surface) teachers-no-hover" onClick={closeActionMenu}>
             <div className="overflow-x-auto">
             <table className="ui-table min-w-full">
               <thead>
@@ -491,16 +577,27 @@ export default function TeachersPage() {
                     <td onClick={(e) => e.stopPropagation()}>
                       <button
                         type="button"
+                        ref={openActionMenuId === teacher.id ? menuTriggerRef : undefined}
                         aria-label={tAdmin('teacherActions', 'Teacher actions')}
                         className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-(--border-subtle) bg-(--surface-soft) text-base leading-none ui-text-secondary hover:ui-text-primary"
                         onClick={(e) => {
                           e.stopPropagation()
                           if (openActionMenuId === teacher.id) {
-                            setOpenActionMenuId(null)
-                            setMenuPosition(null)
+                            closeActionMenu()
                           } else {
                             const rect = e.currentTarget.getBoundingClientRect()
-                            setMenuPosition({ top: rect.bottom + 4, right: window.innerWidth - rect.right })
+                            const provisional = placeFixedMenu(rect, 176, 96)
+                            setMenuPosition({
+                              top: provisional.top,
+                              left: provisional.left,
+                              ready: false,
+                              buttonRect: {
+                                top: rect.top,
+                                bottom: rect.bottom,
+                                left: rect.left,
+                                right: rect.right,
+                              },
+                            })
                             setOpenActionMenuId(teacher.id)
                           }
                         }}
@@ -535,21 +632,28 @@ export default function TeachersPage() {
           }
         `}</style>
 
-        {openActionMenuId && menuPosition ? (() => {
-          const activeTeacher = teachers.find((t) => t.id === openActionMenuId)
-          if (!activeTeacher) return null
-          return (
+        {(() => {
+          const activeTeacher =
+            openActionMenuId && menuPosition && menuPortalReady
+              ? teachers.find((t) => t.id === openActionMenuId)
+              : null
+          if (!activeTeacher || !menuPosition) return null
+          return createPortal(
             <div
+              ref={menuContainerRef}
               className="fixed z-200 min-w-44 rounded-[10px] border border-(--border-subtle) bg-(--surface) p-1.5 shadow-(--shadow-soft)"
-              style={{ top: menuPosition.top, right: menuPosition.right }}
+              style={{
+                top: menuPosition.top,
+                left: menuPosition.left,
+                visibility: menuPosition.ready ? 'visible' : 'hidden',
+              }}
               onClick={(e) => e.stopPropagation()}
             >
               <button
                 type="button"
                 className="flex w-full items-center rounded-md px-3 py-2 text-left text-sm ui-text-secondary hover:bg-(--surface-soft) hover:ui-text-primary"
                 onClick={() => {
-                  setOpenActionMenuId(null)
-                  setMenuPosition(null)
+                  closeActionMenu()
                   handleResetPassword(activeTeacher)
                 }}
               >
@@ -559,16 +663,16 @@ export default function TeachersPage() {
                 type="button"
                 className="flex w-full items-center rounded-md px-3 py-2 text-left text-sm text-rose-600 hover:bg-rose-50"
                 onClick={() => {
-                  setOpenActionMenuId(null)
-                  setMenuPosition(null)
+                  closeActionMenu()
                   handleDelete(activeTeacher.id)
                 }}
               >
                 {tAdmin('delete', 'Delete')}
               </button>
-            </div>
+            </div>,
+            document.body
           )
-        })() : null}
+        })()}
 
         {showModal && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">

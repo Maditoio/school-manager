@@ -7,6 +7,7 @@ import { FilePlus, Pencil, Plus, Save, Trash2 } from 'lucide-react'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { Button } from '@/components/ui/Button'
 import { useToast } from '@/components/ui/Toast'
+import { useConfirmDialog } from '@/lib/useConfirmDialog'
 import { ADMIN_NAV_ITEMS, DEPUTY_ADMIN_NAV_ITEMS } from '@/lib/admin-nav'
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -442,6 +443,7 @@ function TemplateCard({
 export default function ReportTemplatesPage() {
   const { data: session, status } = useSession()
   const { showToast } = useToast()
+  const { confirm } = useConfirmDialog()
 
   const [templates, setTemplates] = useState<Template[]>([])
   const [loading, setLoading] = useState(true)
@@ -506,7 +508,14 @@ export default function ReportTemplatesPage() {
   const handleDelete = useCallback(async (id: string) => {
     const tpl = templates.find((t) => t.id === id)
     if (!tpl) return
-    if (!confirm(`Delete template "${tpl.name}"? This cannot be undone.`)) return
+    const ok = await confirm({
+      title: 'Delete template',
+      description: `Delete template "${tpl.name}"? This cannot be undone.`,
+      variant: 'danger',
+      confirmLabel: 'Delete',
+      cancelLabel: 'Cancel',
+    })
+    if (!ok) return
     setDeleting(id)
     try {
       const res = await fetch(`/api/report-templates/${id}`, { method: 'DELETE' })
@@ -519,7 +528,7 @@ export default function ReportTemplatesPage() {
     } finally {
       setDeleting(null)
     }
-  }, [templates, showToast])
+  }, [templates, showToast, confirm])
 
   // ── Open edit modal (fetch full HTML/CSS) ───────────────────────────────
   // eslint-disable-next-line react-hooks/rules-of-hooks

@@ -224,8 +224,15 @@ export async function PUT(
         return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
       }
 
-      resolvedAcademicYear = academicYear || classData.academicYear
       resolvedSchoolId = classData.schoolId
+      if (academicYear) {
+        resolvedAcademicYear = academicYear
+      } else {
+        const { getCurrentAcademicYearForSchool } = await import('@/lib/academic-year')
+        const currentYear = await getCurrentAcademicYearForSchool(classData.schoolId)
+        resolvedAcademicYear =
+          currentYear?.year ?? classData.academicYear ?? undefined
+      }
     }
 
     let linkedParentId = parentId
@@ -323,6 +330,7 @@ export async function PUT(
           studentId,
           fromClassId: existingStudent.classId,
           toClassId: nextClassId,
+          academicYear: resolvedAcademicYear ?? existingStudent.academicYear,
           changedById: session.user.id,
           reason: 'Class updated by admin',
         },

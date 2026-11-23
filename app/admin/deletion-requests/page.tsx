@@ -10,6 +10,7 @@ import { useToast } from '@/components/ui/Toast'
 import { format } from 'date-fns'
 import { ADMIN_NAV_ITEMS, DEPUTY_ADMIN_NAV_ITEMS } from '@/lib/admin-nav'
 import { useAdminUi } from '@/lib/use-admin-ui'
+import { useConfirmDialog } from '@/lib/useConfirmDialog'
 
 interface DeletionRequest {
   id: string
@@ -37,6 +38,7 @@ interface DeletionRequest {
 export default function DeletionRequestsPage() {
   const { data: session, status } = useSession()
   const { showToast } = useToast()
+  const { confirm } = useConfirmDialog()
   const { tAdmin, tCommon } = useAdminUi()
   const [requests, setRequests] = useState<DeletionRequest[]>([])
   const [loading, setLoading] = useState(true)
@@ -76,9 +78,13 @@ export default function DeletionRequestsPage() {
   if (!session?.user) redirect('/signin')
 
   const handleApprove = async (id: string) => {
-    if (!confirm(tAdmin('confirmApproveDeletion', 'Approve this deletion request?'))) {
-      return
-    }
+    const ok = await confirm({
+      title: tAdmin('approveDeletion', 'Approve deletion'),
+      description: tAdmin('confirmApproveDeletion', 'Approve this deletion request?'),
+      confirmLabel: tAdmin('approve', 'Approve'),
+      cancelLabel: tCommon('cancel', 'Cancel'),
+    })
+    if (!ok) return
 
     try {
       setApproving(id)
@@ -103,13 +109,14 @@ export default function DeletionRequestsPage() {
   }
 
   const handleExecute = async (id: string) => {
-    if (
-      !confirm(
-        tAdmin('confirmExecuteDeletion', 'Execute this deletion now? This cannot be undone.')
-      )
-    ) {
-      return
-    }
+    const ok = await confirm({
+      title: tAdmin('executeDeletion', 'Execute deletion'),
+      description: tAdmin('confirmExecuteDeletion', 'Execute this deletion now? This cannot be undone.'),
+      variant: 'danger',
+      confirmLabel: tAdmin('execute', 'Execute'),
+      cancelLabel: tCommon('cancel', 'Cancel'),
+    })
+    if (!ok) return
 
     try {
       setExecuting(id)
@@ -134,9 +141,13 @@ export default function DeletionRequestsPage() {
   }
 
   const handleCancel = async (id: string) => {
-    if (!confirm(tAdmin('confirmCancelDeletion', 'Cancel this deletion request?'))) {
-      return
-    }
+    const ok = await confirm({
+      title: tAdmin('cancelDeletion', 'Cancel deletion request'),
+      description: tAdmin('confirmCancelDeletion', 'Cancel this deletion request?'),
+      confirmLabel: tAdmin('cancelRequest', 'Cancel request'),
+      cancelLabel: tCommon('cancel', 'Cancel'),
+    })
+    if (!ok) return
 
     try {
       setCancelling(id)

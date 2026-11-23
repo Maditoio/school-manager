@@ -11,6 +11,7 @@ import { redirect } from 'next/navigation'
 import { ADMIN_NAV_ITEMS, DEPUTY_ADMIN_NAV_ITEMS } from '@/lib/admin-nav'
 import { translateText } from '@/lib/client-i18n'
 import { useLocale } from '@/lib/locale-context'
+import { useConfirmDialog } from '@/lib/useConfirmDialog'
 
 interface Announcement {
   id: string
@@ -27,6 +28,7 @@ interface Announcement {
 export default function AnnouncementsPage() {
   const { data: session, status } = useSession()
   const { locale } = useLocale()
+  const { confirm } = useConfirmDialog()
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
   const [loading, setLoading] = useState(true)
   const [editingAnnouncement, setEditingAnnouncement] = useState<Announcement | null>(null)
@@ -169,8 +171,15 @@ export default function AnnouncementsPage() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this announcement?')) return
-    
+    const ok = await confirm({
+      title: 'Delete announcement',
+      description: 'Are you sure you want to delete this announcement?',
+      variant: 'danger',
+      confirmLabel: 'Delete',
+      cancelLabel: 'Cancel',
+    })
+    if (!ok) return
+
     try {
       const res = await fetch(`/api/announcements/${id}`, { method: 'DELETE' })
       if (res.ok) {

@@ -14,6 +14,7 @@ import { TEACHER_NAV_ITEMS } from '@/lib/admin-nav'
 import { translateText } from '@/lib/client-i18n'
 import { useLocale } from '@/lib/locale-context'
 import { useAlert } from '@/lib/useAlertDialog'
+import { useConfirmDialog } from '@/lib/useConfirmDialog'
 
 interface Assessment {
   id: string
@@ -74,6 +75,7 @@ export default function TeacherAssessmentsPage() {
   const { locale } = useLocale()
   const t = useCallback((s: string) => translateText(s, locale), [locale])
   const { showAlert } = useAlert()
+  const { confirm } = useConfirmDialog()
 
   // Form state
   const [formData, setFormData] = useState({
@@ -207,12 +209,14 @@ export default function TeacherAssessmentsPage() {
   }
 
   const handleDelete = async (id: string) => {
-    // Yield a frame so the click can paint before confirm() blocks the main thread (INP).
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-
-    if (!confirm('Are you sure you want to delete this assessment? This will also delete all student grades.')) {
-      return
-    }
+    const ok = await confirm({
+      title: 'Delete assessment',
+      description: 'Are you sure you want to delete this assessment? This will also delete all student grades.',
+      variant: 'danger',
+      confirmLabel: 'Delete',
+      cancelLabel: 'Cancel',
+    })
+    if (!ok) return
 
     setDeleteLoadingId(id)
 

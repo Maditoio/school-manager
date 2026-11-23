@@ -84,11 +84,35 @@ export async function GET(
       return NextResponse.json({ error: 'School not found' }, { status: 404 })
     }
 
-    const activeStudentCount = await prisma.student.count({
-      where: { schoolId, status: 'ACTIVE' },
-    })
+    const [activeStudentCount, adminUsers] = await Promise.all([
+      prisma.student.count({
+        where: { schoolId, status: 'ACTIVE' },
+      }),
+      prisma.user.findMany({
+        where: {
+          schoolId,
+          role: { in: ['SCHOOL_ADMIN', 'DEPUTY_ADMIN'] },
+        },
+        select: {
+          id: true,
+          email: true,
+          firstName: true,
+          lastName: true,
+          title: true,
+          role: true,
+          suspended: true,
+          suspensionReason: true,
+          createdAt: true,
+        },
+        orderBy: [
+          { role: 'asc' },
+          { firstName: 'asc' },
+          { lastName: 'asc' },
+        ],
+      }),
+    ])
 
-    return NextResponse.json({ school: { ...school, activeStudentCount } })
+    return NextResponse.json({ school: { ...school, activeStudentCount, adminUsers } })
   } catch (error) {
     console.error('Error fetching school:', error)
     return NextResponse.json(

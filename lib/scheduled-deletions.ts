@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma"
+import { getOrCreateUnassignedClass } from "@/lib/unassigned-class"
 
 export async function executeScheduledDeletions() {
   try {
@@ -67,7 +68,6 @@ async function deleteResource(deletionRequest: {
         select: {
           id: true,
           schoolId: true,
-          academicYear: true,
           name: true,
         },
       })
@@ -78,27 +78,11 @@ async function deleteResource(deletionRequest: {
 
       const students = await tx.student.findMany({
         where: { classId: deletionRequest.resourceId },
-        select: { id: true },
+        select: { id: true, academicYear: true },
       })
 
       if (students.length > 0) {
-        const fallbackClass = await tx.class.upsert({
-          where: {
-            schoolId_name_academicYear: {
-              schoolId: classData.schoolId,
-              name: 'Unassigned',
-              academicYear: classData.academicYear,
-            },
-          },
-          create: {
-            schoolId: classData.schoolId,
-            name: 'Unassigned',
-            academicYear: classData.academicYear,
-            grade: 'Unassigned',
-          },
-          update: {},
-          select: { id: true },
-        })
+        const fallbackClass = await getOrCreateUnassignedClass(classData.schoolId, tx)
 
         if (fallbackClass.id === classData.id) {
           throw new Error('Cannot delete the Unassigned class while it has students.')
@@ -108,8 +92,17 @@ async function deleteResource(deletionRequest: {
           where: { classId: classData.id },
           data: {
             classId: fallbackClass.id,
-            academicYear: classData.academicYear,
           },
+        })
+
+        await tx.studentClassHistory.createMany({
+          data: students.map((student) => ({
+            studentId: student.id,
+            fromClassId: classData.id,
+            toClassId: fallbackClass.id,
+            academicYear: student.academicYear,
+            reason: 'Moved to Unassigned — class deleted',
+          })),
         })
       }
 

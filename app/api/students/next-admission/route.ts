@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { hasRole } from '@/lib/auth-utils'
+import { getCurrentAcademicYearForSchool } from '@/lib/academic-year'
 
 function getNextAdmissionCode(existingAdmissionNumbers: Array<{ admissionNumber: string | null }>, academicYear: number) {
   const pattern = new RegExp(`^ADM-${academicYear}-(\\d{4})$`)
@@ -40,7 +41,7 @@ export async function GET(request: NextRequest) {
 
     const classData = await prisma.class.findUnique({
       where: { id: classId },
-      select: { schoolId: true, academicYear: true },
+      select: { schoolId: true },
     })
 
     if (!classData) {
@@ -51,11 +52,14 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    const prefix = `ADM-${classData.academicYear}-`
+    const currentYear = await getCurrentAcademicYearForSchool(classData.schoolId)
+    const academicYear = currentYear?.year ?? new Date().getFullYear()
+
+    const prefix = `ADM-${academicYear}-`
     const existingAdmissionNumbers = await prisma.student.findMany({
       where: {
         schoolId: classData.schoolId,
-        academicYear: classData.academicYear,
+        academicYear,
         admissionNumber: {
           startsWith: prefix,
         },
@@ -63,17 +67,17 @@ export async function GET(request: NextRequest) {
       select: { admissionNumber: true },
     })
 
-    const nextCode = getNextAdmissionCode(existingAdmissionNumbers, classData.academicYear)
+    const nextCode = getNextAdmissionCode(existingAdmissionNumbers, academicYear)
     if (!nextCode) {
       return NextResponse.json(
-        { error: `Admission number space exhausted for academic year ${classData.academicYear}` },
+        { error: `Admission number space exhausted for academic year ${academicYear}` },
         { status: 409 }
       )
     }
 
     return NextResponse.json({
       admissionNumber: `${prefix}${nextCode}`,
-      academicYear: classData.academicYear,
+      academicYear,
     })
   } catch (error) {
     console.error('Error generating next admission number:', error)

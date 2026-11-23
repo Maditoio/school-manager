@@ -229,7 +229,7 @@ export async function POST(request: NextRequest) {
 
     const classes = await prisma.class.findMany({
       where: { schoolId: session.user.schoolId },
-      select: { id: true, name: true, academicYear: true },
+      select: { id: true, name: true },
     })
 
     if (classes.length === 0) {
@@ -238,6 +238,10 @@ export async function POST(request: NextRequest) {
         { status: 400 }
       )
     }
+
+    const { getCurrentAcademicYearForSchool } = await import('@/lib/academic-year')
+    const currentYearRecord = await getCurrentAcademicYearForSchool(session.user.schoolId)
+    const placementYear = currentYearRecord?.year ?? new Date().getFullYear()
 
     const classById = new Map(classes.map((c) => [c.id, c.id]))
     const classByName = new Map(classes.map((c) => [c.name.trim().toLowerCase(), c.id]))
@@ -291,17 +295,17 @@ export async function POST(request: NextRequest) {
           continue
         }
 
-        let state = admissionNumberStateByYear.get(primaryClass.academicYear)
+        let state = admissionNumberStateByYear.get(placementYear)
         if (!state) {
-          state = await loadAdmissionNumberState(session.user.schoolId, primaryClass.academicYear)
-          admissionNumberStateByYear.set(primaryClass.academicYear, state)
+          state = await loadAdmissionNumberState(session.user.schoolId, placementYear)
+          admissionNumberStateByYear.set(placementYear, state)
         }
 
         let student: { id: string } | null = null
         let retries = 0
 
         while (!student && retries < 5) {
-          const generatedAdmissionNumber = reserveNextAdmissionNumber(state, primaryClass.academicYear)
+          const generatedAdmissionNumber = reserveNextAdmissionNumber(state, placementYear)
 
           try {
             student = await prisma.student.create({
@@ -312,7 +316,7 @@ export async function POST(request: NextRequest) {
                 admissionNumber: generatedAdmissionNumber,
                 dateOfBirth: normalizedDateOfBirth ? new Date(normalizedDateOfBirth) : null,
                 classId: primaryClass.id,
-                academicYear: primaryClass.academicYear,
+                academicYear: placementYear,
                 parentId,
                 parentName: row.parentName?.trim() || null,
                 parentEmail: normalizedParentEmail || null,
@@ -337,6 +341,17 @@ export async function POST(request: NextRequest) {
         if (!student) {
           throw new Error('Could not allocate a unique admission number. Please retry upload.')
         }
+
+        await prisma.studentClassHistory.create({
+          data: {
+            studentId: student.id,
+            fromClassId: null,
+            toClassId: primaryClass.id,
+            academicYear: placementYear,
+            changedById: session.user.id,
+            reason: 'Initial class assignment (bulk upload)',
+          },
+        })
 
         createdIds.push(student.id)
       } catch (rowError) {

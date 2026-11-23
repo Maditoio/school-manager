@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { MaterialIcon } from '@/components/ui/MaterialIcon'
 import { STUDENT_NAV_ITEMS } from '@/lib/admin-nav'
 import { useStudentUi } from '@/lib/use-student-ui'
+import { useAlert } from '@/lib/useAlertDialog'
 
 function formatUSD(amount: number): string {
   return `$${amount.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
@@ -57,6 +58,7 @@ export default function StudentCoursePlayerPage({ params }: { params: Promise<{ 
   const router = useRouter()
   const searchParams = useSearchParams()
   const { tStudent } = useStudentUi()
+  const { showAlert } = useAlert()
 
   const [course, setCourse] = useState<CourseDetail | null>(null)
   const [enrollment, setEnrollment] = useState<{ paid: boolean } | null>(null)
@@ -212,7 +214,7 @@ export default function StudentCoursePlayerPage({ params }: { params: Promise<{ 
         const data = await res.json()
         if (!res.ok) {
           const errorMsg = data?.error || 'Failed to create checkout session'
-          alert(`Payment Error: ${errorMsg}`)
+          await showAlert({ title: 'Payment Error', message: errorMsg, variant: 'error' })
           console.error(errorMsg)
           return
         }
@@ -221,7 +223,11 @@ export default function StudentCoursePlayerPage({ params }: { params: Promise<{ 
           return
         }
 
-        alert('Unable to start Stripe checkout. Please try again.')
+        await showAlert({
+          title: 'Payment Error',
+          message: 'Unable to start Stripe checkout. Please try again.',
+          variant: 'error',
+        })
         return
       }
 
@@ -230,7 +236,7 @@ export default function StudentCoursePlayerPage({ params }: { params: Promise<{ 
         fetchCourse()
         fetchProgress()
       } else {
-        alert('Failed to enroll in course')
+        await showAlert({ title: 'Error', message: 'Failed to enroll in course', variant: 'error' })
       }
     } finally {
       setEnrolling(false)

@@ -12,7 +12,6 @@ const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024
 
 type RowData = {
   name?: string
-  academicYear?: string
   teacherEmail?: string
   capacity?: string
 }
@@ -29,7 +28,6 @@ function mapRow(raw: Record<string, unknown>): RowData {
     const stringValue = value === undefined || value === null ? '' : String(value).trim()
 
     if (normalizedKey === 'name' || normalizedKey === 'classname') mapped.name = stringValue
-    if (normalizedKey === 'academicyear' || normalizedKey === 'year') mapped.academicYear = stringValue
     if (normalizedKey === 'teacheremail' || normalizedKey === 'teacher_email') mapped.teacherEmail = stringValue
     if (normalizedKey === 'capacity' || normalizedKey === 'maxcapacity') mapped.capacity = stringValue
   })
@@ -94,18 +92,7 @@ export async function POST(request: NextRequest) {
       select: { id: true, email: true },
     })
 
-    const academicYears = await prisma.academic_years.findMany({
-      where: {
-        school_id: session.user.schoolId,
-      },
-      select: {
-        id: true,
-        year: true,
-      },
-    })
-
     const teacherByEmail = new Map(teachers.map((t) => [t.email.toLowerCase(), t.id]))
-    const academicYearByYear = new Map(academicYears.map((y) => [y.year, y.id]))
 
     const createdIds: string[] = []
     const errors: Array<{ row: number; error: string }> = []
@@ -114,20 +101,8 @@ export async function POST(request: NextRequest) {
       const rowNumber = index + 2
       const row = mapRow(rows[index])
 
-      if (!row.name || !row.academicYear) {
-        errors.push({ row: rowNumber, error: 'Class name and academic year are required' })
-        continue
-      }
-
-      const academicYear = parseInt(row.academicYear, 10)
-      if (isNaN(academicYear)) {
-        errors.push({ row: rowNumber, error: 'Academic year must be a valid number' })
-        continue
-      }
-
-      const academicYearId = academicYearByYear.get(academicYear)
-      if (!academicYearId) {
-        errors.push({ row: rowNumber, error: `Academic year ${academicYear} does not exist. Create it first in Terms settings.` })
+      if (!row.name) {
+        errors.push({ row: rowNumber, error: 'Class name is required' })
         continue
       }
 
@@ -156,11 +131,9 @@ export async function POST(request: NextRequest) {
           data: {
             schoolId: session.user.schoolId,
             name: row.name.trim(),
-            academicYear,
-            academicYearId,
             teacherId,
             capacity,
-          } as Prisma.ClassUncheckedCreateInput,
+          },
         })
 
         createdIds.push(cls.id)
@@ -171,7 +144,7 @@ export async function POST(request: NextRequest) {
         ) {
           errors.push({
             row: rowNumber,
-            error: 'Class with this name already exists for the academic year.',
+            error: 'A class with this name already exists at this school.',
           })
           continue
         }

@@ -1,9 +1,24 @@
 import { NextResponse } from "next/server"
 import type { NextRequest } from "next/server"
 import { auth } from "@/lib/auth"
+import { corsHeaders } from "@/lib/mobile-auth"
+
+function applyCors(response: NextResponse, request: NextRequest) {
+  const headers = corsHeaders(request.headers.get('origin'))
+  Object.entries(headers).forEach(([key, value]) => {
+    response.headers.set(key, value)
+  })
+  return response
+}
 
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
+  const isApi = pathname.startsWith('/api/')
+
+  // CORS preflight for API (Expo / mobile clients)
+  if (isApi && request.method === 'OPTIONS') {
+    return applyCors(new NextResponse(null, { status: 204 }), request)
+  }
 
   // Public routes that don't require authentication.
   // Exact '/' only — startsWith('/') would match every path and skip auth/reset checks.
@@ -21,6 +36,7 @@ export async function middleware(request: NextRequest) {
     '/favicon.png',
     '/favicon.ico',
     '/api/auth',
+    '/api/mobile/login',
     '/_next',
     '/public'
   ]
@@ -28,26 +44,31 @@ export async function middleware(request: NextRequest) {
     pathname === '/' || publicRoutes.some((route) => pathname.startsWith(route))
 
   if (isPublicRoute) {
-    // Landing page is public, but authenticated users still need forced password reset.
     if (pathname === '/') {
       const session = await auth()
       if (session?.user?.mustResetPassword) {
         return NextResponse.redirect(new URL('/reset-password', request.url))
       }
     }
-    return NextResponse.next()
+    const res = NextResponse.next()
+    return isApi ? applyCors(res, request) : res
   }
 
-  // Get session
+  // Cookie session or mobile Bearer JWT
   const session = await auth()
 
-  // Check if user is authenticated
   if (!session?.user) {
+    if (isApi) {
+      return applyCors(
+        NextResponse.json({ error: 'Unauthorized' }, { status: 401 }),
+        request,
+      )
+    }
     return NextResponse.redirect(new URL('/login', request.url))
   }
 
-  // Handle password reset flow
-  if (session.user.mustResetPassword) {
+  // Handle password reset flow (web pages; APIs still allowed for mobile except forced reset UX)
+  if (session.user.mustResetPassword && !isApi) {
     const allowedDuringReset =
       pathname.startsWith('/reset-password') ||
       pathname.startsWith('/api/auth') ||
@@ -60,15 +81,17 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/', request.url))
   }
 
-  // Role-based access control
   const role = session.user.role
 
-  // Super admin can access everything
+  // API routes: auth only — role checks stay in route handlers
+  if (isApi) {
+    return applyCors(NextResponse.next(), request)
+  }
+
   if (role === 'SUPER_ADMIN') {
     return NextResponse.next()
   }
 
-  // Redirect based on role if accessing root
   if (pathname === '/') {
     switch (role) {
       case 'SCHOOL_ADMIN':
@@ -89,12 +112,10 @@ export async function middleware(request: NextRequest) {
     }
   }
 
-  // Check role-based access to routes
   if (pathname.startsWith('/super-admin')) {
     return NextResponse.redirect(new URL('/unauthorized', request.url))
   }
 
-  // Admin meeting agenda is hidden — redirect deep links away from the old UI
   if (pathname === '/admin/meeting-agenda') {
     if (role === 'TEACHER') {
       return NextResponse.redirect(new URL('/teacher/meeting-agenda', request.url))
@@ -113,7 +134,6 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(new URL('/unauthorized', request.url))
   }
 
-  // DEPUTY_ADMIN cannot access settings or take attendance
   if (role === 'DEPUTY_ADMIN' && (
     pathname.startsWith('/admin/settings') ||
     pathname.startsWith('/admin/attendance')
@@ -142,13 +162,6 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    /*
-     * Match all request paths except:
-     * - _next/static (static files)
-     * - _next/image (image optimization files)
-     * - favicon.ico (favicon file)
-     * - public folder
-     */
     '/((?!_next/static|_next/image|favicon.ico|manifest.json|sw.js|.*\\..*).*)',
   ],
 }

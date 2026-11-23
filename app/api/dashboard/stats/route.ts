@@ -1063,10 +1063,10 @@ export async function GET(request: NextRequest) {
             c.capacity,
             COUNT(s.id)::int AS student_count
           FROM classes c
-          LEFT JOIN students s ON s.class_id = c.id
+          LEFT JOIN students s ON s.class_id = c.id AND s.status = 'ACTIVE'
           WHERE c.school_id = ${schoolId}
-            AND c.academic_year = ${currentTerm.academicYear.year}
             AND c.capacity IS NOT NULL
+            AND c.name <> 'Unassigned'
           GROUP BY c.id, c.name, c.capacity
         `
 

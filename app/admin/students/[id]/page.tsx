@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button'
 import { Input, Select } from '@/components/ui/Form'
 import { useToast } from '@/components/ui/Toast'
 import { useConfirmDialog } from '@/lib/useConfirmDialog'
+import { usePromptDialog } from '@/lib/usePromptDialog'
 import {
   ActionMenu,
   DetailBreadcrumb,
@@ -169,6 +170,7 @@ export default function StudentDetailsPage() {
   const { data: session, status } = useSession()
   const { showToast } = useToast()
   const { confirm } = useConfirmDialog()
+  const { prompt } = usePromptDialog()
   const { formatCurrency } = useCurrency()
 
   const preferredLanguage = session?.user?.preferredLanguage || 'fr'
@@ -475,15 +477,17 @@ export default function StudentDetailsPage() {
   const handleRemoveLogin = async () => {
     if (!studentId || !data) return
     const name = `${data.student.firstName} ${data.student.lastName}`
-    if (
-      !window.confirm(
-        interpolate(t('toastRemoveLoginConfirm', 'Supprimer la connexion de {name} ? Il ne pourra plus se connecter.'), {
-          name,
-        })
-      )
-    ) {
-      return
-    }
+    const ok = await confirm({
+      title: t('removeLoginTitle', 'Supprimer la connexion'),
+      description: interpolate(
+        t('toastRemoveLoginConfirm', 'Supprimer la connexion de {name} ? Il ne pourra plus se connecter.'),
+        { name }
+      ),
+      variant: 'danger',
+      confirmLabel: t('remove', 'Supprimer'),
+      cancelLabel: t('cancel', 'Annuler'),
+    })
+    if (!ok) return
     setLoginBusy(true)
     try {
       const res = await fetch(`/api/students/${studentId}/create-login`, { method: 'DELETE' })
@@ -510,17 +514,22 @@ export default function StudentDetailsPage() {
       return
     }
     const name = `${data.student.firstName} ${data.student.lastName}`
-    const newPassword = prompt(
-      interpolate(
-        t('toastPasswordPrompt', 'Entrez un mot de passe temporaire pour le parent de {name} (min. 6 caractères) :'),
+    const newPassword = await prompt({
+      title: t('resetParentPassword', 'Réinitialiser le mot de passe parent'),
+      description: interpolate(
+        t(
+          'toastPasswordPrompt',
+          'Entrez un mot de passe temporaire pour le parent de {name} (min. 6 caractères) :'
+        ),
         { name }
-      )
-    )
+      ),
+      label: t('temporaryPassword', 'Mot de passe temporaire'),
+      placeholder: t('toastPasswordMin', 'Le mot de passe doit contenir au moins 6 caractères'),
+      inputType: 'password',
+      minLength: 6,
+      confirmLabel: t('resetPassword', 'Réinitialiser'),
+    })
     if (!newPassword) return
-    if (newPassword.length < 6) {
-      showToast(t('toastPasswordMin', 'Le mot de passe doit contenir au moins 6 caractères'), 'error')
-      return
-    }
     try {
       const res = await fetch(`/api/users/${parentId}/reset-password`, {
         method: 'PUT',

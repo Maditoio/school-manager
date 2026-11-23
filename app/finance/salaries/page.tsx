@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input, Select } from '@/components/ui/Form'
 import { useToast } from '@/components/ui/Toast'
+import { useConfirmDialog } from '@/lib/useConfirmDialog'
 import { useCurrency } from '@/lib/currency-context'
 import { useLocale } from '@/lib/locale-context'
 import { translateText } from '@/lib/client-i18n'
@@ -73,6 +74,7 @@ const emptyForm = () => ({
 export default function TeacherSalariesPage() {
   const { data: session, status } = useSession()
   const { showToast } = useToast()
+  const { confirm } = useConfirmDialog()
   const { formatCurrency } = useCurrency()
   const { locale } = useLocale()
   const t = useCallback((text: string) => translateText(text, locale), [locale])
@@ -230,7 +232,14 @@ export default function TeacherSalariesPage() {
   }
 
   const deleteSalary = async (id: string) => {
-    if (!confirm(t('Delete this salary record?'))) return
+    const ok = await confirm({
+      title: t('Delete salary'),
+      description: t('Delete this salary record?'),
+      variant: 'danger',
+      confirmLabel: t('Delete'),
+      cancelLabel: t('Cancel'),
+    })
+    if (!ok) return
     try {
       const res = await fetch(`/api/teacher-salaries/${id}`, { method: 'DELETE' })
       if (!res.ok) {

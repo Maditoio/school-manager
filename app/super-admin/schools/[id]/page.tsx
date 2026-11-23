@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState, use } from 'react'
+import Link from 'next/link'
 import { useSession } from 'next-auth/react'
 import { redirect, useRouter } from 'next/navigation'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
@@ -8,10 +9,23 @@ import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input, Select } from '@/components/ui/Form'
 import { useToast } from '@/components/ui/Toast'
+import { useConfirmDialog } from '@/lib/useConfirmDialog'
 import enMessages from '@/messages/en.json'
 import frMessages from '@/messages/fr.json'
 import swMessages from '@/messages/sw.json'
 import { useLocale } from '@/lib/locale-context'
+
+interface SchoolAdminUser {
+  id: string
+  email: string
+  firstName: string | null
+  lastName: string | null
+  title: string | null
+  role: 'SCHOOL_ADMIN' | 'DEPUTY_ADMIN'
+  suspended: boolean
+  suspensionReason: string | null
+  createdAt: string
+}
 
 interface SchoolDetail {
   id: string
@@ -45,6 +59,7 @@ interface SchoolDetail {
     subjects: number
   }
   activeStudentCount?: number
+  adminUsers?: SchoolAdminUser[]
 }
 
 interface LedgerPayment {
@@ -79,6 +94,7 @@ export default function SuperAdminSchoolDetailPage({ params }: { params: Promise
   const { id } = use(params)
   const { data: session, status } = useSession()
   const { showToast } = useToast()
+  const { confirm } = useConfirmDialog()
   const { locale } = useLocale()
   const router = useRouter()
 
@@ -179,7 +195,14 @@ export default function SuperAdminSchoolDetailPage({ params }: { params: Promise
   }
 
   async function handleDeletePayment(paymentId: string) {
-    if (!confirm('Delete this payment record?')) return
+    const ok = await confirm({
+      title: 'Delete payment',
+      description: 'Delete this payment record?',
+      variant: 'danger',
+      confirmLabel: 'Delete',
+      cancelLabel: 'Cancel',
+    })
+    if (!ok) return
 
     try {
       const res = await fetch(`/api/schools/${id}/billing-payments/${paymentId}`, { method: 'DELETE' })
@@ -328,6 +351,81 @@ export default function SuperAdminSchoolDetailPage({ params }: { params: Promise
                 </div>
               </Card>
             </div>
+
+            <Card className="p-5">
+              <h2 className="text-lg font-semibold text-gray-900">User profiles</h2>
+              <p className="text-sm text-gray-500 mt-1">School admins and deputy admins for this school.</p>
+              {(school.adminUsers?.length ?? 0) === 0 ? (
+                <p className="text-sm text-gray-500 mt-4">No admin users linked to this school yet.</p>
+              ) : (
+                <div className="mt-4 overflow-x-auto">
+                  <table className="min-w-full">
+                    <thead>
+                      <tr className="border-b border-[#e0e6ed]">
+                        <th className="px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[0.07em] text-[#8898aa]">Name</th>
+                        <th className="px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[0.07em] text-[#8898aa]">Email</th>
+                        <th className="px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[0.07em] text-[#8898aa]">Role</th>
+                        <th className="px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[0.07em] text-[#8898aa]">Status</th>
+                        <th className="px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[0.07em] text-[#8898aa]">Created</th>
+                        <th className="px-3 py-2 text-left text-[11px] font-medium uppercase tracking-[0.07em] text-[#8898aa]">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(school.adminUsers ?? []).map((admin) => {
+                        const displayName = `${admin.firstName || ''} ${admin.lastName || ''}`.trim() || '—'
+                        const manageHref = `/super-admin/users?userId=${encodeURIComponent(admin.id)}`
+                        return (
+                          <tr key={admin.id} className="border-b border-[#e0e6ed] last:border-0 hover:bg-[#f6f9fc] transition-colors duration-150">
+                            <td className="px-3 py-3 text-sm font-medium">
+                              <Link
+                                href={manageHref}
+                                className="text-[#635bff] hover:text-[#5146e8] transition-colors duration-150"
+                              >
+                                {displayName}
+                              </Link>
+                              {admin.title ? (
+                                <span className="block text-xs font-normal text-[#8898aa] mt-0.5">{admin.title}</span>
+                              ) : null}
+                            </td>
+                            <td className="px-3 py-3 text-sm text-[#0a2540]">{admin.email}</td>
+                            <td className="px-3 py-3 text-sm text-[#0a2540]">
+                              {admin.role === 'SCHOOL_ADMIN' ? 'School Admin' : 'Deputy Admin'}
+                            </td>
+                            <td className="px-3 py-3 text-sm">
+                              {admin.suspended ? (
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#fff0ee] text-[#c0392b]">
+                                  Suspended
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-[#eafaf3] text-[#1b8a5a]">
+                                  Active
+                                </span>
+                              )}
+                              {admin.suspended && admin.suspensionReason ? (
+                                <p className="text-xs text-[#8898aa] mt-1 max-w-[12rem] truncate" title={admin.suspensionReason}>
+                                  {admin.suspensionReason}
+                                </p>
+                              ) : null}
+                            </td>
+                            <td className="px-3 py-3 text-sm text-[#0a2540]">
+                              {new Date(admin.createdAt).toLocaleDateString()}
+                            </td>
+                            <td className="px-3 py-3 text-sm">
+                              <Link
+                                href={manageHref}
+                                className="font-medium text-[#635bff] hover:text-[#5146e8] transition-colors duration-150"
+                              >
+                                Manage →
+                              </Link>
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
               <Card className="p-5 lg:col-span-1">

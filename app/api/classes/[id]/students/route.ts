@@ -3,6 +3,7 @@ import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { hasRole } from '@/lib/auth-utils'
 import { STUDENT_LIST_ORDER_BY, compareStudentsByAdmissionNumber } from '@/lib/student-sort'
+import { getOrCreateUnassignedClass } from '@/lib/unassigned-class'
 
 export async function GET(
   request: NextRequest,
@@ -38,10 +39,12 @@ export async function GET(
       })
       const additionalStudentIds = additionalEnrollments.map((e) => e.studentId)
 
+      // Classes are persistent across years — do not require student.academicYear
+      // to match the class's metadata year (legacy stamp).
       const students = await prisma.student.findMany({
         where: {
           schoolId: classData.schoolId,
-          academicYear: classData.academicYear,
+          status: 'ACTIVE',
           classId: { not: classId },
           id: { notIn: additionalStudentIds },
         },
@@ -142,7 +145,7 @@ export async function POST(
         id: { in: studentIds },
         schoolId: classData.schoolId,
       },
-      select: { id: true, classId: true },
+      select: { id: true, classId: true, academicYear: true },
     })
 
     if (validStudents.length !== studentIds.length) {
@@ -164,12 +167,13 @@ export async function POST(
         data: { classId },
       })
 
-      // Log the class change history
+      // Log the class change history (year from student, never Class.academicYear)
       await prisma.studentClassHistory.createMany({
         data: toEnroll.map((s) => ({
           studentId: s.id,
           fromClassId: s.classId as string,
           toClassId: classId,
+          academicYear: s.academicYear,
           changedById: session.user.id,
           reason: 'Assigned to class',
         })),
@@ -253,29 +257,14 @@ export async function DELETE(
     // Remove primary enrollment — move to Unassigned
     const student = await prisma.student.findFirst({
       where: { id: studentId, classId, schoolId: classData.schoolId },
-      select: { id: true },
+      select: { id: true, academicYear: true },
     })
 
     if (!student) {
       return NextResponse.json({ error: 'Student not found in this class' }, { status: 404 })
     }
 
-    const fallbackClass = await prisma.class.upsert({
-      where: {
-        schoolId_name_academicYear: {
-          schoolId: classData.schoolId,
-          name: 'Unassigned',
-          academicYear: classData.academicYear,
-        },
-      },
-      create: {
-        schoolId: classData.schoolId,
-        name: 'Unassigned',
-        academicYear: classData.academicYear,
-      },
-      update: {},
-      select: { id: true },
-    })
+    const fallbackClass = await getOrCreateUnassignedClass(classData.schoolId)
 
     if (fallbackClass.id === classId) {
       return NextResponse.json(
@@ -286,7 +275,7 @@ export async function DELETE(
 
     await prisma.student.update({
       where: { id: student.id },
-      data: { classId: fallbackClass.id, academicYear: classData.academicYear },
+      data: { classId: fallbackClass.id },
     })
 
     await prisma.studentClassHistory.create({
@@ -294,6 +283,7 @@ export async function DELETE(
         studentId: student.id,
         fromClassId: classId,
         toClassId: fallbackClass.id,
+        academicYear: student.academicYear,
         changedById: session.user.id,
         reason: 'Removed from class',
       },

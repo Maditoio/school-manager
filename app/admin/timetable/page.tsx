@@ -11,6 +11,7 @@ import { useToast } from '@/components/ui/Toast'
 import { PencilLine, Trash2, Plus, List, LayoutGrid } from 'lucide-react'
 import { ADMIN_NAV_ITEMS, DEPUTY_ADMIN_NAV_ITEMS } from '@/lib/admin-nav'
 import { useAdminUi } from '@/lib/use-admin-ui'
+import { useConfirmDialog } from '@/lib/useConfirmDialog'
 
 const DAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 const dayKeys = ['', 'dayMonday', 'dayTuesday', 'dayWednesday', 'dayThursday', 'dayFriday', 'daySaturday']
@@ -66,6 +67,7 @@ const emptyForm = {
 export default function AdminTimetablePage() {
   const { data: session, status } = useSession()
   const { showToast } = useToast()
+  const { confirm } = useConfirmDialog()
   const { tAdmin, tCommon } = useAdminUi()
   const dayLabel = (d: number) => tAdmin(dayKeys[d], DAYS[d])
   const teacherLabel = tAdmin('teacher', 'Teacher:').replace(/:$/, '')
@@ -194,7 +196,14 @@ export default function AdminTimetablePage() {
   }
 
   const handleDelete = async (id: string) => {
-    if (!confirm(tAdmin('confirmDeleteSlot', 'Delete this timetable slot?'))) return
+    const ok = await confirm({
+      title: tAdmin('deleteSlot', 'Delete slot'),
+      description: tAdmin('confirmDeleteSlot', 'Delete this timetable slot?'),
+      variant: 'danger',
+      confirmLabel: tCommon('delete', 'Delete'),
+      cancelLabel: tCommon('cancel', 'Cancel'),
+    })
+    if (!ok) return
     const res = await fetch(`/api/timetable/${id}`, { method: 'DELETE' })
     if (res.ok) {
       showToast(tAdmin('slotDeleted', 'Slot deleted'), 'success')

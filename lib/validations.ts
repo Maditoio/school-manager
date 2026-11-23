@@ -105,7 +105,6 @@ export const updateStudentSchema = z.object({
 
 export const createClassSchema = z.object({
   name: z.string().min(1, 'Class name is required'),
-  academicYearId: z.string().uuid('Invalid academic year').optional(),
   teacherId: z.preprocess(
     (value) => (typeof value === 'string' && value.trim() === '' ? undefined : value),
     z.string().uuid('Invalid teacher ID').optional()

@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { getClientLocale, translateText } from '@/lib/client-i18n'
 import {
   ArrowDownUp,
@@ -11,6 +12,27 @@ import {
   MoreHorizontal,
   Search,
 } from 'lucide-react'
+
+function placeFixedMenu(
+  buttonRect: DOMRect,
+  menuWidth: number,
+  menuHeight: number
+): { top: number; left: number } {
+  const gap = 6
+  const padding = 8
+  let left = Math.min(
+    Math.max(padding, buttonRect.right - menuWidth),
+    window.innerWidth - menuWidth - padding
+  )
+  let top = buttonRect.bottom + gap
+  if (
+    top + menuHeight > window.innerHeight - padding &&
+    buttonRect.top - gap - menuHeight >= padding
+  ) {
+    top = buttonRect.top - gap - menuHeight
+  }
+  return { top, left }
+}
 
 type RowData = object
 
@@ -143,13 +165,17 @@ export default function Table<T extends RowData = RowData>({
     key: string | number
     top: number
     left: number
+    ready: boolean
+    buttonRect: { top: number; bottom: number; left: number; right: number }
     row: T
     actions: TableAction<T>[]
   } | null>(null)
   const [isFilterOpen, setIsFilterOpen] = useState(false)
+  const [menuPortalReady, setMenuPortalReady] = useState(false)
 
   const menuContainerRef = useRef<HTMLDivElement | null>(null)
   const filterContainerRef = useRef<HTMLDivElement | null>(null)
+  const menuTriggerRef = useRef<HTMLButtonElement | null>(null)
 
   const resolvedTotal = Number.isFinite(totalCount) ? Number(totalCount) : data.length
   const resolvedPage = Math.max(1, Math.min(page, Math.max(1, Math.ceil(resolvedTotal / pageSize))))
@@ -201,12 +227,37 @@ export default function Table<T extends RowData = RowData>({
   }
 
   useEffect(() => {
+    setMenuPortalReady(true)
+  }, [])
+
+  useLayoutEffect(() => {
+    if (!openMenuState || !menuContainerRef.current) return
+
+    const menu = menuContainerRef.current
+    const buttonRect = new DOMRect(
+      openMenuState.buttonRect.left,
+      openMenuState.buttonRect.top,
+      openMenuState.buttonRect.right - openMenuState.buttonRect.left,
+      openMenuState.buttonRect.bottom - openMenuState.buttonRect.top
+    )
+    const next = placeFixedMenu(buttonRect, menu.offsetWidth, menu.offsetHeight)
+    if (
+      !openMenuState.ready ||
+      next.top !== openMenuState.top ||
+      next.left !== openMenuState.left
+    ) {
+      setOpenMenuState((prev) => (prev ? { ...prev, ...next, ready: true } : prev))
+    }
+  }, [openMenuState])
+
+  useEffect(() => {
     const handleDocumentClick = (event: MouseEvent) => {
       const target = event.target as Node
       const clickedMenu = menuContainerRef.current?.contains(target)
+      const clickedTrigger = menuTriggerRef.current?.contains(target)
       const clickedFilter = filterContainerRef.current?.contains(target)
 
-      if (!clickedMenu) {
+      if (!clickedMenu && !clickedTrigger) {
         setOpenMenuState(null)
       }
 
@@ -535,15 +586,12 @@ export default function Table<T extends RowData = RowData>({
                               <div className="relative inline-flex">
                                 <button
                                   type="button"
+                                  ref={openMenuState?.key === key ? menuTriggerRef : undefined}
                                   onClick={(event) => {
                                     event.stopPropagation()
                                     const rect = event.currentTarget.getBoundingClientRect()
-                                    const menuWidth = 176
-                                    const viewportPadding = 8
-                                    const left = Math.min(
-                                      Math.max(viewportPadding, rect.right - menuWidth),
-                                      window.innerWidth - menuWidth - viewportPadding
-                                    )
+                                    const estimatedHeight = Math.max(48, actions.length * 40 + 12)
+                                    const provisional = placeFixedMenu(rect, 176, estimatedHeight)
 
                                     setOpenMenuState((prev) => {
                                       if (prev?.key === key) {
@@ -552,8 +600,15 @@ export default function Table<T extends RowData = RowData>({
 
                                       return {
                                         key,
-                                        top: rect.bottom + 6,
-                                        left,
+                                        top: provisional.top,
+                                        left: provisional.left,
+                                        ready: false,
+                                        buttonRect: {
+                                          top: rect.top,
+                                          bottom: rect.bottom,
+                                          left: rect.left,
+                                          right: rect.right,
+                                        },
                                         row,
                                         actions,
                                       }
@@ -720,44 +775,48 @@ export default function Table<T extends RowData = RowData>({
         }
       `}</style>
 
-      {openMenuState ? (
-        <div
-          ref={menuContainerRef}
-          className="ui-popover fixed z-120 min-w-44 rounded-[10px] p-1.5"
-          style={{
-            top: openMenuState.top,
-            left: openMenuState.left,
-          }}
-        >
-          {openMenuState.actions.length > 0 ? (
-            openMenuState.actions.map((action) => (
-              <button
-                key={action.label}
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation()
-                  action.onClick?.(openMenuState.row)
-                  setOpenMenuState(null)
-                }}
-                className="w-full rounded-lg px-3 py-2 text-left text-sm transition-colors"
-                style={{ color: action.danger ? '#be123c' : 'var(--text-primary)' }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = action.danger
-                    ? 'rgba(244, 63, 94, 0.12)'
-                    : 'var(--field-bg)'
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'transparent'
-                }}
-              >
-                {translateText(action.label, locale)}
-              </button>
-            ))
-          ) : (
-            <div className="px-3 py-2 text-sm ui-text-secondary">No actions</div>
-          )}
-        </div>
-      ) : null}
+      {openMenuState && menuPortalReady
+        ? createPortal(
+            <div
+              ref={menuContainerRef}
+              className="ui-popover fixed z-120 min-w-44 rounded-[10px] p-1.5"
+              style={{
+                top: openMenuState.top,
+                left: openMenuState.left,
+                visibility: openMenuState.ready ? 'visible' : 'hidden',
+              }}
+            >
+              {openMenuState.actions.length > 0 ? (
+                openMenuState.actions.map((action) => (
+                  <button
+                    key={action.label}
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation()
+                      action.onClick?.(openMenuState.row)
+                      setOpenMenuState(null)
+                    }}
+                    className="w-full rounded-lg px-3 py-2 text-left text-sm transition-colors"
+                    style={{ color: action.danger ? '#be123c' : 'var(--text-primary)' }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = action.danger
+                        ? 'rgba(244, 63, 94, 0.12)'
+                        : 'var(--field-bg)'
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = 'transparent'
+                    }}
+                  >
+                    {translateText(action.label, locale)}
+                  </button>
+                ))
+              ) : (
+                <div className="px-3 py-2 text-sm ui-text-secondary">No actions</div>
+              )}
+            </div>,
+            document.body
+          )
+        : null}
     </section>
   )
 }

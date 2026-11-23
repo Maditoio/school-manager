@@ -132,6 +132,7 @@ export async function GET(request: NextRequest) {
     const classId = searchParams.get('classId')
     const parentId = searchParams.get('parentId')
     const statusReason = (searchParams.get('statusReason') || '').trim()
+    const statusFilter = (searchParams.get('status') || '').trim().toUpperCase()
     const statusDateFrom = (searchParams.get('statusDateFrom') || '').trim()
     const statusDateTo = (searchParams.get('statusDateTo') || '').trim()
 
@@ -176,6 +177,10 @@ export async function GET(request: NextRequest) {
     }
 
     const whereAny = where as Record<string, unknown>
+
+    if (statusFilter === 'ACTIVE' || statusFilter === 'LEFT') {
+      whereAny.status = statusFilter
+    }
 
     if (statusReason) {
       whereAny.status = 'LEFT'
@@ -351,7 +356,15 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
-    const resolvedAcademicYear = validation.data.academicYear ?? classData.academicYear
+    // Prefer school current year so new enrollments follow the calendar,
+    // not the class metadata year (classes are reusable across years).
+    let resolvedAcademicYear = validation.data.academicYear
+    if (!resolvedAcademicYear) {
+      const { getCurrentAcademicYearForSchool } = await import('@/lib/academic-year')
+      const currentYear = await getCurrentAcademicYearForSchool(classData.schoolId)
+      resolvedAcademicYear =
+        currentYear?.year ?? classData.academicYear ?? new Date().getFullYear()
+    }
 
     let linkedParentId = parentId
     if (!linkedParentId) {
@@ -402,6 +415,7 @@ export async function POST(request: NextRequest) {
         studentId: student.id,
         fromClassId: null,
         toClassId: classId,
+        academicYear: resolvedAcademicYear,
         changedById: session.user.id,
         reason: 'Initial class assignment',
       },

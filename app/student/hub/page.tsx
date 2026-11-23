@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button'
 import { MaterialIcon } from '@/components/ui/MaterialIcon'
 import { STUDENT_NAV_ITEMS } from '@/lib/admin-nav'
 import { useStudentUi } from '@/lib/use-student-ui'
+import { useAlert } from '@/lib/useAlertDialog'
 
 interface BrowseCourse {
   id: string
@@ -44,6 +45,7 @@ export default function StudentHubPage() {
   const { data: session, status } = useSession()
   const router = useRouter()
   const { tStudent } = useStudentUi()
+  const { showAlert } = useAlert()
 
   const [courses, setCourses] = useState<BrowseCourse[]>([])
   const [loading, setLoading] = useState(true)
@@ -86,7 +88,7 @@ export default function StudentHubPage() {
         const data = await res.json()
         if (!res.ok) {
           const errorMsg = data?.error || 'Failed to create payment session'
-          alert(`Payment Error: ${errorMsg}`)
+          await showAlert({ title: 'Payment Error', message: errorMsg, variant: 'error' })
           console.error(errorMsg)
           return
         }
@@ -95,13 +97,17 @@ export default function StudentHubPage() {
           return
         }
 
-        alert('Unable to start Stripe checkout. Please try again.')
+        await showAlert({
+          title: 'Payment Error',
+          message: 'Unable to start Stripe checkout. Please try again.',
+          variant: 'error',
+        })
         return
       }
 
       const res = await fetch(`/api/courses/${courseId}/enroll`, { method: 'POST' })
       if (res.ok) router.push(`/student/hub/course/${courseId}`)
-      else alert('Failed to enroll in course')
+      else await showAlert({ title: 'Error', message: 'Failed to enroll in course', variant: 'error' })
     } finally {
       setEnrolling(null)
     }

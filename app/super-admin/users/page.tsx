@@ -1,13 +1,14 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState, startTransition } from 'react'
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, startTransition } from 'react'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input, Select } from '@/components/ui/Form'
 import { useSession } from 'next-auth/react'
-import { redirect } from 'next/navigation'
+import { redirect, useRouter, useSearchParams } from 'next/navigation'
 import { useToast } from '@/components/ui/Toast'
+import { useConfirmDialog } from '@/lib/useConfirmDialog'
 import enMessages from '@/messages/en.json'
 import frMessages from '@/messages/fr.json'
 import swMessages from '@/messages/sw.json'
@@ -36,10 +37,14 @@ interface UserItem {
   } | null
 }
 
-export default function SuperAdminUsersPage() {
+function SuperAdminUsersPage() {
   const { data: session, status } = useSession()
   const { showToast } = useToast()
+  const { confirm } = useConfirmDialog()
   const { locale } = useLocale()
+  const router = useRouter()
+  const searchParams = useSearchParams()
+  const deepLinkUserId = useRef<string | null>(null)
 
   const [schools, setSchools] = useState<School[]>([])
   const [users, setUsers] = useState<UserItem[]>([])
@@ -109,7 +114,11 @@ export default function SuperAdminUsersPage() {
       const managed = list.filter((user: UserItem) =>
         selectedRole
           ? user.role === selectedRole
-          : user.role === 'TEACHER' || user.role === 'FINANCE' || user.role === 'FINANCE_MANAGER'
+          : user.role === 'TEACHER' ||
+            user.role === 'FINANCE' ||
+            user.role === 'FINANCE_MANAGER' ||
+            user.role === 'SCHOOL_ADMIN' ||
+            user.role === 'DEPUTY_ADMIN'
       )
       setUsers(managed)
     } catch (error) {
@@ -149,12 +158,75 @@ export default function SuperAdminUsersPage() {
       firstName: user.firstName,
       lastName: user.lastName,
       email: user.email,
-      role: ['SCHOOL_ADMIN', 'FINANCE', 'FINANCE_MANAGER'].includes(user.role) ? user.role : 'TEACHER',
+      role: ['SCHOOL_ADMIN', 'DEPUTY_ADMIN', 'FINANCE', 'FINANCE_MANAGER', 'TEACHER'].includes(user.role)
+        ? user.role
+        : 'TEACHER',
       schoolId: user.schoolId || '',
       password: '',
     })
     setShowModal(true)
   }
+
+  // Deep-link from school detail: /super-admin/users?userId=...
+  useEffect(() => {
+    if (session?.user?.role !== 'SUPER_ADMIN') return
+    const userId = searchParams.get('userId')
+    if (!userId) {
+      deepLinkUserId.current = null
+      return
+    }
+    if (deepLinkUserId.current === userId) return
+    deepLinkUserId.current = userId
+
+    let cancelled = false
+    ;(async () => {
+      try {
+        const res = await fetch(`/api/users/${userId}`)
+        if (!res.ok) {
+          showToast('User not found', 'error')
+          router.replace('/super-admin/users', { scroll: false })
+          return
+        }
+        const data = await res.json()
+        if (cancelled || !data.user) return
+
+        const user = data.user as {
+          id: string
+          email: string
+          firstName: string | null
+          lastName: string | null
+          role: UserItem['role']
+          schoolId: string | null
+          createdAt: string
+        }
+
+        if (user.schoolId) setSelectedSchool(user.schoolId)
+        if (user.role === 'SCHOOL_ADMIN' || user.role === 'DEPUTY_ADMIN') {
+          setSelectedRole(user.role)
+        }
+
+        openEditModal({
+          id: user.id,
+          email: user.email,
+          firstName: user.firstName || '',
+          lastName: user.lastName || '',
+          role: user.role,
+          schoolId: user.schoolId,
+          suspended: false,
+          suspensionReason: null,
+          createdAt: user.createdAt,
+        })
+        router.replace('/super-admin/users', { scroll: false })
+      } catch {
+        showToast('Failed to load user', 'error')
+        router.replace('/super-admin/users', { scroll: false })
+      }
+    })()
+
+    return () => {
+      cancelled = true
+    }
+  }, [session?.user?.role, searchParams, router, showToast])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -222,10 +294,14 @@ export default function SuperAdminUsersPage() {
   }
 
   const handleDelete = async (userId: string) => {
-    // Yield a frame so the click can paint before confirm() blocks the main thread (INP).
-    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-
-    if (!confirm('Are you sure you want to permanently delete this user? This cannot be undone.')) return
+    const ok = await confirm({
+      title: 'Delete user',
+      description: 'Are you sure you want to permanently delete this user? This cannot be undone.',
+      variant: 'danger',
+      confirmLabel: 'Delete',
+      cancelLabel: 'Cancel',
+    })
+    if (!ok) return
 
     try {
       const res = await fetch(`/api/users/${userId}`, { method: 'DELETE' })
@@ -367,6 +443,7 @@ export default function SuperAdminUsersPage() {
               <Select value={selectedRole} onChange={(e) => setSelectedRole(e.target.value)}>
                 <option value="">{t('teachers.management.title')}</option>
                 <option value="SCHOOL_ADMIN">{t('common.roles.school_admin')}</option>
+                <option value="DEPUTY_ADMIN">Deputy Admin</option>
                 <option value="FINANCE">{t('common.roles.finance')}</option>
                 <option value="FINANCE_MANAGER">Finance Manager</option>
                 <option value="TEACHER">{t('common.roles.teacher')}</option>
@@ -497,6 +574,7 @@ export default function SuperAdminUsersPage() {
                     required
                   >
                     <option value="SCHOOL_ADMIN">{t('common.roles.school_admin')}</option>
+                    <option value="DEPUTY_ADMIN">Deputy Admin</option>
                     <option value="FINANCE">{t('common.roles.finance')}</option>
                     <option value="FINANCE_MANAGER">Finance Manager</option>
                     <option value="TEACHER">{t('common.roles.teacher')}</option>
@@ -601,5 +679,13 @@ export default function SuperAdminUsersPage() {
         )}
       </div>
     </DashboardLayout>
+  )
+}
+
+export default function SuperAdminUsersPageWrapper() {
+  return (
+    <Suspense fallback={<div>Loading...</div>}>
+      <SuperAdminUsersPage />
+    </Suspense>
   )
 }

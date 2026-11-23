@@ -218,7 +218,8 @@ model Class {
   id                    String                   @id @default(uuid())
   schoolId              String                   @map("school_id")
   name                  String
-  academicYear          Int                      @map("academic_year")
+  /// Legacy metadata only — classes are persistent classrooms, not year-scoped.
+  academicYear          Int?                     @map("academic_year")
   academicYearId        String?                  @map("academic_year_id")
   teacherId             String?                  @map("teacher_id")
   grade                 String?
@@ -238,7 +239,7 @@ model Class {
   additionalEnrollments StudentAdditionalClass[]
   timetableSlots        TimetableSlot[]
 
-  @@unique([schoolId, name, academicYear])
+  @@unique([schoolId, name])
   @@index([schoolId])
   @@index([teacherId])
   @@index([academicYear])
@@ -436,24 +437,27 @@ model StudentStatusHistory {
 }
 
 model StudentClassHistory {
-  id          String   @id @default(uuid())
-  studentId   String   @map("student_id")
-  fromClassId String?  @map("from_class_id")
-  toClassId   String   @map("to_class_id")
-  changedById String?  @map("changed_by_id")
-  reason      String?
-  effectiveAt DateTime @default(now()) @map("effective_at")
-  createdAt   DateTime @default(now()) @map("created_at")
-  changedBy   User?    @relation("ClassHistoryChangedBy", fields: [changedById], references: [id])
-  fromClass   Class?   @relation("ClassHistoryFrom", fields: [fromClassId], references: [id])
-  student     Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
-  toClass     Class    @relation("ClassHistoryTo", fields: [toClassId], references: [id])
+  id           String   @id @default(uuid())
+  studentId    String   @map("student_id")
+  fromClassId  String?  @map("from_class_id")
+  toClassId    String   @map("to_class_id")
+  /// Academic year the student was placed into the destination class for.
+  academicYear Int?     @map("academic_year")
+  changedById  String?  @map("changed_by_id")
+  reason       String?
+  effectiveAt  DateTime @default(now()) @map("effective_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+  changedBy    User?    @relation("ClassHistoryChangedBy", fields: [changedById], references: [id])
+  fromClass    Class?   @relation("ClassHistoryFrom", fields: [fromClassId], references: [id])
+  student      Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  toClass      Class    @relation("ClassHistoryTo", fields: [toClassId], references: [id])
 
   @@index([studentId])
   @@index([fromClassId])
   @@index([toClassId])
   @@index([changedById])
   @@index([effectiveAt])
+  @@index([academicYear])
   @@map("student_class_history")
 }
 

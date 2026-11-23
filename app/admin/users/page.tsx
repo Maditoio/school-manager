@@ -9,6 +9,8 @@ import { Button } from '@/components/ui/Button'
 import { Input, Select } from '@/components/ui/Form'
 import Table from '@/components/ui/Table'
 import { useToast } from '@/components/ui/Toast'
+import { useConfirmDialog } from '@/lib/useConfirmDialog'
+import { usePromptDialog } from '@/lib/usePromptDialog'
 import { ADMIN_NAV_ITEMS, DEPUTY_ADMIN_NAV_ITEMS } from '@/lib/admin-nav'
 import enMessages from '@/messages/en.json'
 import frMessages from '@/messages/fr.json'
@@ -55,6 +57,8 @@ const ROLE_PILL_CLASS: Record<UserRole, string> = {
 export default function AdminUsersPage() {
   const { data: session, status } = useSession()
   const { showToast } = useToast()
+  const { confirm } = useConfirmDialog()
+  const { prompt } = usePromptDialog()
 
   const [users, setUsers] = useState<UserItem[]>([])
   const [loading, setLoading] = useState(true)
@@ -213,7 +217,14 @@ export default function AdminUsersPage() {
 
   const handleDelete = useCallback(
     async (userId: string) => {
-      if (!confirm(t('confirmDeleteUser', 'Êtes-vous sûr de vouloir supprimer cet utilisateur ?'))) return
+      const ok = await confirm({
+        title: t('deleteUser', 'Supprimer l\'utilisateur'),
+        description: t('confirmDeleteUser', 'Êtes-vous sûr de vouloir supprimer cet utilisateur ?'),
+        variant: 'danger',
+        confirmLabel: t('delete', 'Supprimer'),
+        cancelLabel: t('cancel', 'Annuler'),
+      })
+      if (!ok) return
       try {
         const res = await fetch(`/api/users/${userId}`, { method: 'DELETE' })
         if (!res.ok) {
@@ -227,19 +238,21 @@ export default function AdminUsersPage() {
         showToast(t('failedDeleteUser', "Échec de la suppression de l'utilisateur"), 'error')
       }
     },
-    [fetchUsers, showToast, t]
+    [confirm, fetchUsers, showToast, t]
   )
 
   const handleResetPassword = useCallback(
     async (user: UserItem) => {
-      const newPassword = prompt(
-        t('resetPasswordPrompt', 'Entrez un mot de passe temporaire (min 6 caractères) :')
-      )
+      const newPassword = await prompt({
+        title: t('resetPassword', 'Réinitialiser le mot de passe'),
+        description: t('resetPasswordPrompt', 'Entrez un mot de passe temporaire (min 6 caractères) :'),
+        label: t('temporaryPassword', 'Mot de passe temporaire'),
+        placeholder: t('passwordMin6', 'Le mot de passe doit contenir au moins 6 caractères'),
+        inputType: 'password',
+        minLength: 6,
+        confirmLabel: t('resetPassword', 'Réinitialiser le mot de passe'),
+      })
       if (!newPassword) return
-      if (newPassword.length < 6) {
-        showToast(t('passwordMin6', 'Le mot de passe doit contenir au moins 6 caractères'), 'error')
-        return
-      }
       try {
         const res = await fetch(`/api/users/${user.id}/reset-password`, {
           method: 'PUT',
@@ -265,7 +278,7 @@ export default function AdminUsersPage() {
         showToast(t('failedResetPassword', 'Échec de la réinitialisation du mot de passe'), 'error')
       }
     },
-    [showToast, t]
+    [prompt, showToast, t]
   )
 
   const columns = useMemo(

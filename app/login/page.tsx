@@ -7,6 +7,9 @@ import { Button } from '@/components/ui/Button'
 import Image from 'next/image'
 import Link from 'next/link'
 
+const fieldClassName =
+  'w-full rounded-[6px] border border-[#e0e6ed] bg-white px-3.5 py-3 text-sm text-[#0a2540] outline-none transition-colors duration-150 placeholder:text-[#8898aa] focus:border-[#635bff] focus:ring-2 focus:ring-[#635bff]/30'
+
 export default function LoginPage() {
   const router = useRouter()
   const [email, setEmail] = useState('')
@@ -42,7 +45,6 @@ export default function LoginPage() {
           }
         }
 
-        // Auth.js sometimes puts the custom code in the error string.
         if (!errorCode && typeof result?.error === 'string') {
           if (result.error.includes('school_required')) errorCode = 'school_required'
           else if (result.error.includes('account_suspended')) errorCode = 'account_suspended'
@@ -61,7 +63,6 @@ export default function LoginPage() {
           setError('Invalid email or password. Please check your credentials and try again.')
         }
       } else {
-        // Successful login - redirect will happen automatically
         router.push('/')
         router.refresh()
       }
@@ -74,128 +75,84 @@ export default function LoginPage() {
   }
 
   return (
-    <div 
-      className="min-h-screen relative overflow-hidden"
-      style={{
-        backgroundImage: 'url("https://images.unsplash.com/photo-1427504494785-cdbb8d996fc5?w=1400&h=1400&fit=crop")',
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-        backgroundAttachment: 'fixed',
-      }}
-    >
-      {/* Overlay for better text readability */}
-      <div className="absolute inset-0 bg-black/40"></div>
+    <div className="login-page min-h-screen bg-[#f6f9fc]" style={{ colorScheme: 'light' }}>
+      <div className="grid min-h-screen lg:grid-cols-2">
+        {/* Brand panel */}
+        <aside className="relative hidden overflow-hidden lg:flex lg:flex-col lg:justify-between lg:p-10">
+          <Image
+            src="/images/azelio-hero.jpg"
+            alt=""
+            fill
+            priority
+            className="object-cover"
+            sizes="50vw"
+          />
+          <div className="absolute inset-0 bg-[#0a2540]/72" />
 
-      {/* Background decorative elements with adjusted opacity */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-blue-200 rounded-full mix-blend-multiply filter blur-3xl opacity-10 animate-pulse"></div>
-        <div className="absolute bottom-0 left-0 w-96 h-96 bg-purple-200 rounded-full mix-blend-multiply filter blur-3xl opacity-10 animate-pulse"></div>
-      </div>
+          <div className="relative z-10">
+            <Image
+              src="/azelio-logo.png"
+              alt="Azelio"
+              width={56}
+              height={56}
+              className="rounded-[10px]"
+              priority
+            />
+          </div>
 
-      <div className="relative min-h-screen flex items-center justify-center p-4">
-        <div className="w-full max-w-5xl grid grid-cols-1 md:grid-cols-2 gap-8 items-center">
-          {/* Left Side - Branding */}
-          <div className="hidden md:flex flex-col justify-center space-y-8">
-            {/* School Icon/Logo */}
-            <div className="space-y-6">
+          <div className="relative z-10 max-w-md space-y-4">
+            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.07em] text-white/70">
+              Azelio
+            </p>
+            <h1 className="text-[2rem] font-semibold leading-tight text-white">
+              School management, simplified.
+            </h1>
+            <p className="text-sm leading-relaxed text-white/80">
+              Sign in to manage classes, students, attendance, fees, and results in one place.
+            </p>
+          </div>
+
+          <p className="relative z-10 text-xs text-white/55">
+            Secure access for admins, teachers, parents, and students.
+          </p>
+        </aside>
+
+        {/* Form panel */}
+        <main className="flex items-center justify-center px-4 py-10 sm:px-8">
+          <div className="w-full max-w-[26rem]">
+            <div className="mb-8 flex items-center gap-3 lg:hidden">
               <Image
                 src="/azelio-logo.png"
                 alt="Azelio"
-                width={80}
-                height={80}
-                className="rounded-2xl shadow-lg"
+                width={40}
+                height={40}
+                className="rounded-[6px]"
                 priority
               />
-
               <div>
-                <h1 className="text-4xl font-bold text-white leading-tight drop-shadow-lg">
-                  Welcome to<br />
-                  <span className="bg-gradient-to-r from-emerald-200 to-teal-200 bg-clip-text text-transparent">
-                    Azelio
-                  </span>
-                </h1>
-              </div>
-
-              <p className="text-lg text-gray-100 leading-relaxed drop-shadow-md">
-                School Management, Simplified.
-              </p>
-            </div>
-
-            {/* Features List */}
-            <div className="space-y-4">
-              <div className="flex gap-3 items-start">
-                <div className="flex-shrink-0 w-8 h-8 bg-blue-100 rounded-lg flex items-center justify-center shadow-lg">
-                  <svg className="w-5 h-5 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                </div>
-                <div>
-                  <h3 className="font-semibold text-white drop-shadow-md">Real-time Updates</h3>
-                  <p className="text-sm text-gray-200 drop-shadow-sm">Stay informed with instant notifications</p>
-                </div>
-              </div>
-
-              <div className="flex gap-3 items-start">
-                <div className="flex-shrink-0 w-8 h-8 bg-indigo-100 rounded-lg flex items-center justify-center shadow-lg">
-                  <svg className="w-5 h-5 text-indigo-600" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                </div>
-                <div>
-                  <h3 className="font-semibold text-white drop-shadow-md">Secure Access</h3>
-                  <p className="text-sm text-gray-200 drop-shadow-sm">Protected with enterprise-level security</p>
-                </div>
-              </div>
-
-              <div className="flex gap-3 items-start">
-                <div className="flex-shrink-0 w-8 h-8 bg-purple-100 rounded-lg flex items-center justify-center shadow-lg">
-                  <svg className="w-5 h-5 text-purple-600" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
-                  </svg>
-                </div>
-                <div>
-                  <h3 className="font-semibold text-white drop-shadow-md">Easy Management</h3>
-                  <p className="text-sm text-gray-200 drop-shadow-sm">Simplify academic workflows</p>
-                </div>
+                <p className="text-sm font-semibold text-[#0a2540]">Azelio</p>
+                <p className="text-xs text-[#8898aa]">School management</p>
               </div>
             </div>
-          </div>
 
-          {/* Right Side - Login Form */}
-          <div className="w-full max-w-md mx-auto">
-            <div className="bg-white rounded-3xl shadow-2xl backdrop-blur-sm bg-opacity-98 p-8 space-y-6">
-              {/* Mobile Logo */}
-              <div className="md:hidden text-center mb-4">
-                <Image
-                  src="/azelio-logo.png"
-                  alt="Azelio"
-                  width={64}
-                  height={64}
-                  className="rounded-2xl shadow-lg mx-auto mb-4"
-                  priority
-                />
-                <h1 className="text-2xl font-bold text-gray-900">Azelio</h1>
+            <div className="rounded-[10px] border border-[#e0e6ed] bg-white p-6 sm:p-8">
+              <div className="mb-6">
+                <h2 className="text-[1.25rem] font-semibold text-[#0a2540]">Sign in</h2>
+                <p className="mt-1 text-sm text-[#8898aa]">Access your school account</p>
               </div>
 
-              <div className="text-center">
-                <h2 className="text-2xl font-bold text-gray-900 mb-1">Sign In</h2>
-                <p className="text-gray-600 text-sm">Access your school account</p>
-              </div>
-
-              {/* Error Message */}
-              {error && (
-                <div className="bg-red-50 border-l-4 border-red-500 rounded-lg p-4 flex gap-3">
-                  <svg className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" fill="currentColor" viewBox="0 0 20 20">
-                    <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
-                  </svg>
-                  <div className="text-red-700 text-sm font-medium">{error}</div>
+              {error ? (
+                <div
+                  role="alert"
+                  className="mb-4 rounded-[6px] border border-[#e0e6ed] bg-[#fff0ee] px-3 py-2.5 text-sm text-[#c0392b]"
+                >
+                  {error}
                 </div>
-              )}
+              ) : null}
 
-              {/* Login Form */}
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label htmlFor="email" className="block text-sm font-medium text-gray-900 mb-2">
+                  <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-[#0a2540]">
                     Email, phone, or admission number
                   </label>
                   <input
@@ -204,12 +161,14 @@ export default function LoginPage() {
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     required
-                    className="w-full px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-blue-500 focus:outline-none transition-colors bg-gray-50 text-gray-900"
+                    autoComplete="username"
+                    placeholder="e.g. you@school.com or ADM-2026-0001"
+                    className={fieldClassName}
                   />
                 </div>
 
                 <div>
-                  <label htmlFor="schoolCode" className="block text-sm font-medium text-gray-900 mb-2">
+                  <label htmlFor="schoolCode" className="mb-1.5 block text-sm font-medium text-[#0a2540]">
                     School code
                   </label>
                   <input
@@ -218,18 +177,24 @@ export default function LoginPage() {
                     value={schoolCode}
                     onChange={(e) => setSchoolCode(e.target.value.toUpperCase())}
                     autoComplete="organization"
-                    placeholder="Leave blank for super admin"
-                    className="w-full px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-blue-500 focus:outline-none transition-colors bg-gray-50 text-gray-900"
+                    placeholder="e.g. AZELIO01"
+                    className={fieldClassName}
                   />
+                  <p className="mt-1.5 text-xs text-[#8898aa]">
+                    Leave blank only for platform admin accounts.
+                  </p>
                 </div>
 
                 <div>
-                  <div className="flex items-center justify-between mb-2">
-                    <label htmlFor="password" className="block text-sm font-medium text-gray-900">
+                  <div className="mb-1.5 flex items-center justify-between gap-3">
+                    <label htmlFor="password" className="block text-sm font-medium text-[#0a2540]">
                       Password
                     </label>
-                    <Link href="/forgot-password" className="text-sm text-blue-600 hover:text-blue-700 font-medium">
-                      Forgot?
+                    <Link
+                      href="/forgot-password"
+                      className="text-sm font-medium text-[#635bff] hover:text-[#5146e8]"
+                    >
+                      Forgot? →
                     </Link>
                   </div>
                   <input
@@ -237,44 +202,60 @@ export default function LoginPage() {
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="••••••••"
                     required
-                    className="w-full px-4 py-3 rounded-xl border-2 border-gray-200 focus:border-blue-500 focus:outline-none transition-colors bg-gray-50 text-gray-900"
+                    autoComplete="current-password"
+                    placeholder="Enter your password"
+                    className={fieldClassName}
                   />
                 </div>
 
-                {/* Remember Me */}
-                <div className="flex items-center">
+                <div className="flex items-center gap-2 pt-1">
                   <input
                     id="remember"
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="w-4 h-4 text-blue-600 border-gray-300 rounded cursor-pointer"
+                    className="h-4 w-4 rounded border-[#e0e6ed] accent-[#635bff]"
                   />
-                  <label htmlFor="remember" className="ml-2 text-sm text-gray-700 cursor-pointer">
+                  <label htmlFor="remember" className="text-sm text-[#0a2540]">
                     Remember me
                   </label>
                 </div>
 
-                {/* Sign In Button */}
-                <Button
-                  type="submit"
-                  isLoading={isLoading}
-                  className="w-full bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white font-semibold py-3 rounded-xl transition-all duration-200 transform hover:scale-105 shadow-lg hover:shadow-xl"
-                >
-                  Sign In to Your Account
+                <Button type="submit" isLoading={isLoading} className="w-full">
+                  Sign in
                 </Button>
               </form>
-
-              {/* Footer */}
-              <p className="text-center text-xs text-gray-600">
-                Protected by enterprise-grade security. Your data is safe with us.
-              </p>
             </div>
+
+            <p className="mt-4 text-center text-xs text-[#8898aa]">
+              Protected access for your school community.
+            </p>
           </div>
-        </div>
+        </main>
       </div>
+
+      <style jsx global>{`
+        .login-page input,
+        .login-page textarea,
+        .login-page select {
+          background: #ffffff !important;
+          color: #0a2540 !important;
+          border-color: #e0e6ed !important;
+        }
+        .login-page input::placeholder,
+        .login-page textarea::placeholder {
+          color: #8898aa !important;
+          opacity: 1 !important;
+        }
+        .login-page input:focus,
+        .login-page textarea:focus,
+        .login-page select:focus {
+          background: #ffffff !important;
+          border-color: #635bff !important;
+          box-shadow: 0 0 0 3px rgba(99, 91, 255, 0.2) !important;
+        }
+      `}</style>
     </div>
   )
 }

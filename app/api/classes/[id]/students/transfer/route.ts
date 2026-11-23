@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { prisma } from '@/lib/prisma'
 import { hasRole } from '@/lib/auth-utils'
+import { getCurrentAcademicYearForSchool } from '@/lib/academic-year'
 
 export async function POST(
   request: NextRequest,
@@ -69,7 +70,7 @@ export async function POST(
         classId: sourceClassId,
         schoolId: sourceClass.schoolId,
       },
-      select: { id: true },
+      select: { id: true, academicYear: true },
     })
 
     if (students.length !== studentIds.length) {
@@ -79,12 +80,16 @@ export async function POST(
       )
     }
 
+    const currentYear = await getCurrentAcademicYearForSchool(sourceClass.schoolId)
+    const placementYear = currentYear?.year
+
     await prisma.student.updateMany({
       where: {
         id: { in: students.map((student) => student.id) },
       },
       data: {
         classId: targetClass.id,
+        ...(placementYear ? { academicYear: placementYear } : {}),
       },
     })
 
@@ -93,6 +98,7 @@ export async function POST(
         studentId: student.id,
         fromClassId: sourceClassId,
         toClassId: targetClass.id,
+        academicYear: placementYear ?? student.academicYear,
         changedById: session.user.id,
         reason: 'Bulk class transfer',
       })),

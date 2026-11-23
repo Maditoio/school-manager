@@ -17,19 +17,16 @@ export async function GET() {
     const templateRows = [
       {
         name: 'Grade 5A',
-        academicYear: '2024',
         teacherEmail: 'john.smith@school.com',
         capacity: '40',
       },
       {
         name: 'Grade 5B',
-        academicYear: '2024',
         teacherEmail: 'jane.johnson@school.com',
         capacity: '40',
       },
       {
         name: 'Grade 6A',
-        academicYear: '2024',
         teacherEmail: '',
         capacity: '',
       },
@@ -39,9 +36,9 @@ export async function GET() {
     const worksheet = XLSX.utils.json_to_sheet(templateRows)
 
     const instructions = [
-      ['Required columns:', 'name, academicYear'],
+      ['Required columns:', 'name'],
       ['Optional columns:', 'teacherEmail, capacity (leave blank to assign later)'],
-      ['Academic year:', 'Must match an existing Academic Year in Terms settings (e.g., 2024, 2025)'],
+      ['Class identity:', 'Classes are permanent classrooms — unique by name per school (no academic year column)'],
       ['Teacher email:', 'Email must match an existing teacher in the system'],
       ['Teacher not required:', 'You can leave teacherEmail blank and assign later'],
       ['Capacity:', 'If provided, must be between 1 and 500'],

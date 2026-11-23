@@ -8,6 +8,7 @@ import { Input, Select, TextArea } from '@/components/ui/Form'
 import { useSession } from 'next-auth/react'
 import { redirect, useRouter } from 'next/navigation'
 import { useToast } from '@/components/ui/Toast'
+import { useConfirmDialog } from '@/lib/useConfirmDialog'
 import enMessages from '@/messages/en.json'
 import frMessages from '@/messages/fr.json'
 import swMessages from '@/messages/sw.json'
@@ -64,6 +65,7 @@ function usd(value: number) {
 export default function SchoolsPage() {
   const { data: session, status } = useSession()
   const { showToast } = useToast()
+  const { confirm } = useConfirmDialog()
   const { locale } = useLocale()
   const router = useRouter()
 
@@ -242,7 +244,14 @@ export default function SchoolsPage() {
   }
 
   async function handleDelete(id: string) {
-    if (!confirm('Are you sure you want to delete this school?')) return
+    const ok = await confirm({
+      title: 'Delete school',
+      description: 'Are you sure you want to delete this school?',
+      variant: 'danger',
+      confirmLabel: 'Delete',
+      cancelLabel: 'Cancel',
+    })
+    if (!ok) return
 
     try {
       const res = await fetch(`/api/schools/${id}`, { method: 'DELETE' })

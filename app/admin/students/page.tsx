@@ -12,6 +12,7 @@ import { useSession } from 'next-auth/react'
 import { redirect } from 'next/navigation'
 import { useToast } from '@/components/ui/Toast'
 import { useConfirmDialog } from '@/lib/useConfirmDialog'
+import { usePromptDialog } from '@/lib/usePromptDialog'
 import enMessages from '@/messages/en.json'
 import frMessages from '@/messages/fr.json'
 import swMessages from '@/messages/sw.json'
@@ -49,6 +50,7 @@ export default function StudentsPage() {
   const { data: session, status } = useSession()
   const { showToast } = useToast()
   const { confirm } = useConfirmDialog()
+  const { prompt } = usePromptDialog()
 
   const [students, setStudents] = useState<Student[]>([])
   const [classes, setClasses] = useState<Class[]>([])
@@ -418,7 +420,14 @@ export default function StudentsPage() {
   }
 
   const handleRemoveStudentLogin = async (student: Student) => {
-    if (!window.confirm(`Remove login for ${student.firstName} ${student.lastName}? They will no longer be able to log in.`)) return
+    const ok = await confirm({
+      title: 'Remove login',
+      description: `Remove login for ${student.firstName} ${student.lastName}? They will no longer be able to log in.`,
+      variant: 'danger',
+      confirmLabel: 'Remove',
+      cancelLabel: 'Cancel',
+    })
+    if (!ok) return
     try {
       const res = await fetch(`/api/students/${student.id}/create-login`, { method: 'DELETE' })
       const data = await res.json().catch(() => ({}))
@@ -439,13 +448,16 @@ export default function StudentsPage() {
       return
     }
 
-    const newPassword = prompt(`Enter a temporary password for parent of ${student.firstName} ${student.lastName} (min 6 chars):`)
+    const newPassword = await prompt({
+      title: t('resetParentPassword', 'Reset parent password'),
+      description: `Enter a temporary password for parent of ${student.firstName} ${student.lastName}`,
+      label: 'Temporary password',
+      placeholder: 'Min 6 characters',
+      inputType: 'password',
+      minLength: 6,
+      confirmLabel: 'Reset password',
+    })
     if (!newPassword) return
-
-    if (newPassword.length < 6) {
-      showToast(t('toastPasswordMin', 'Password must be at least 6 characters'), 'error')
-      return
-    }
 
     try {
       const res = await fetch(`/api/users/${student.parentId}/reset-password`, {
@@ -899,6 +911,11 @@ export default function StudentsPage() {
             <p className="mt-1 ui-text-secondary">{t('pageSubtitle', 'Manage students, classes, and parent contacts')}</p>
           </div>
           <div className="flex gap-2">
+            <Link href="/admin/students/year-placement">
+              <Button variant="secondary" className="inline-flex items-center gap-1.5">
+                {t('yearPlacement', 'Year placement')}
+              </Button>
+            </Link>
             <Button
               variant="secondary"
               className="inline-flex items-center gap-1.5"

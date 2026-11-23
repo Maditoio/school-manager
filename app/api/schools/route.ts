@@ -144,9 +144,7 @@ export async function POST(request: NextRequest) {
     // Always use the fixed temporary password (ignore any client-supplied adminPassword)
     const hashedPassword = await hash(DEFAULT_USER_PASSWORD, 12)
 
-    const currentAcademicYear = new Date().getFullYear()
-
-    // Create school with admin user and a default Unassigned class
+    // Create school with admin user and a default Unassigned class (year-independent)
     const createData = {
       name,
       code: schoolCode,
@@ -183,7 +181,6 @@ export async function POST(request: NextRequest) {
       classes: {
         create: {
           name: 'Unassigned',
-          academicYear: currentAcademicYear,
           grade: 'Unassigned',
         },
       },
