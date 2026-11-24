@@ -8,7 +8,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 
 const fieldClassName =
-  'w-full rounded-[6px] border border-[#e0e6ed] bg-white px-3.5 py-3 text-sm text-[#0a2540] outline-none transition-colors duration-150 placeholder:text-[#8898aa] focus:border-[#635bff] focus:ring-2 focus:ring-[#635bff]/30'
+  'ui-input w-full rounded-[6px] px-3.5 py-3 text-sm outline-none transition-colors duration-150 placeholder:text-(--placeholder)'
 
 export default function LoginPage() {
   const router = useRouter()
@@ -75,7 +75,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="login-page min-h-screen bg-[#f6f9fc]" style={{ colorScheme: 'light' }}>
+    <div className="login-page min-h-screen bg-(--background) text-(--text-primary)">
       <div className="grid min-h-screen lg:grid-cols-2">
         {/* Brand panel */}
         <aside className="relative hidden overflow-hidden lg:flex lg:flex-col lg:justify-between lg:p-10">
@@ -100,14 +100,14 @@ export default function LoginPage() {
             />
           </div>
 
-          <div className="relative z-10 max-w-md space-y-4">
-            <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.07em] text-white/70">
+          <div className="relative z-10 max-w-xl space-y-6">
+            <p className="text-sm font-semibold uppercase tracking-[0.1em] text-white/75">
               Azelio
             </p>
-            <h1 className="text-[2rem] font-semibold leading-tight text-white">
-              School management, simplified.
+            <h1 className="text-[3.5rem] font-semibold leading-[1.1] tracking-[-0.03em] text-white">
+              AI School Management, Simplified.
             </h1>
-            <p className="text-sm leading-relaxed text-white/80">
+            <p className="text-lg leading-relaxed text-white/85">
               Sign in to manage classes, students, attendance, fees, and results in one place.
             </p>
           </div>
@@ -130,21 +130,20 @@ export default function LoginPage() {
                 priority
               />
               <div>
-                <p className="text-sm font-semibold text-[#0a2540]">Azelio</p>
-                <p className="text-xs text-[#8898aa]">School management</p>
+                <p className="text-sm font-semibold text-(--text-primary)">Azelio</p>
+                <p className="text-xs text-(--text-secondary)">School management</p>
               </div>
             </div>
 
-            <div className="rounded-[10px] border border-[#e0e6ed] bg-white p-6 sm:p-8">
+            <div className="rounded-[10px] border border-(--border-subtle) bg-(--surface) p-6 sm:p-8">
               <div className="mb-6">
-                <h2 className="text-[1.25rem] font-semibold text-[#0a2540]">Sign in</h2>
-                <p className="mt-1 text-sm text-[#8898aa]">Access your school account</p>
+                <h2 className="text-[1.25rem] font-semibold text-(--text-primary)">Sign in</h2>
               </div>
 
               {error ? (
                 <div
                   role="alert"
-                  className="mb-4 rounded-[6px] border border-[#e0e6ed] bg-[#fff0ee] px-3 py-2.5 text-sm text-[#c0392b]"
+                  className="mb-4 rounded-[6px] border border-(--border-subtle) bg-[color-mix(in_srgb,var(--danger)_12%,transparent)] px-3 py-2.5 text-sm text-[var(--danger)]"
                 >
                   {error}
                 </div>
@@ -152,7 +151,7 @@ export default function LoginPage() {
 
               <form onSubmit={handleSubmit} className="space-y-4">
                 <div>
-                  <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-[#0a2540]">
+                  <label htmlFor="email" className="mb-1.5 block text-sm font-medium text-(--text-primary)">
                     Email, phone, or admission number
                   </label>
                   <input
@@ -168,7 +167,7 @@ export default function LoginPage() {
                 </div>
 
                 <div>
-                  <label htmlFor="schoolCode" className="mb-1.5 block text-sm font-medium text-[#0a2540]">
+                  <label htmlFor="schoolCode" className="mb-1.5 block text-sm font-medium text-(--text-primary)">
                     School code
                   </label>
                   <input
@@ -180,14 +179,11 @@ export default function LoginPage() {
                     placeholder="e.g. AZELIO01"
                     className={fieldClassName}
                   />
-                  <p className="mt-1.5 text-xs text-[#8898aa]">
-                    Leave blank only for platform admin accounts.
-                  </p>
                 </div>
 
                 <div>
                   <div className="mb-1.5 flex items-center justify-between gap-3">
-                    <label htmlFor="password" className="block text-sm font-medium text-[#0a2540]">
+                    <label htmlFor="password" className="block text-sm font-medium text-(--text-primary)">
                       Password
                     </label>
                     <Link
@@ -215,9 +211,9 @@ export default function LoginPage() {
                     type="checkbox"
                     checked={rememberMe}
                     onChange={(e) => setRememberMe(e.target.checked)}
-                    className="h-4 w-4 rounded border-[#e0e6ed] accent-[#635bff]"
+                    className="h-4 w-4 rounded border-(--border-subtle) accent-[#635bff]"
                   />
-                  <label htmlFor="remember" className="text-sm text-[#0a2540]">
+                  <label htmlFor="remember" className="text-sm text-(--text-primary)">
                     Remember me
                   </label>
                 </div>
@@ -228,34 +224,12 @@ export default function LoginPage() {
               </form>
             </div>
 
-            <p className="mt-4 text-center text-xs text-[#8898aa]">
+            <p className="mt-4 text-center text-xs text-(--text-secondary)">
               Protected access for your school community.
             </p>
           </div>
         </main>
       </div>
-
-      <style jsx global>{`
-        .login-page input,
-        .login-page textarea,
-        .login-page select {
-          background: #ffffff !important;
-          color: #0a2540 !important;
-          border-color: #e0e6ed !important;
-        }
-        .login-page input::placeholder,
-        .login-page textarea::placeholder {
-          color: #8898aa !important;
-          opacity: 1 !important;
-        }
-        .login-page input:focus,
-        .login-page textarea:focus,
-        .login-page select:focus {
-          background: #ffffff !important;
-          border-color: #635bff !important;
-          box-shadow: 0 0 0 3px rgba(99, 91, 255, 0.2) !important;
-        }
-      `}</style>
     </div>
   )
 }

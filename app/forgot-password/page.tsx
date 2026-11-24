@@ -58,10 +58,10 @@ export default function ForgotPasswordPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#f6f9fc] flex items-center justify-center p-4">
-      <div className="bg-white rounded-[10px] border border-[#e0e6ed] p-8 w-full max-w-md">
-        <h1 className="text-[1.25rem] font-semibold text-[#0a2540] mb-2">Forgot password</h1>
-        <p className="text-sm text-[#8898aa] mb-6">
+    <div className="min-h-screen bg-(--background) text-(--text-primary) flex items-center justify-center p-4">
+      <div className="bg-(--surface) rounded-[10px] border border-(--border-subtle) p-8 w-full max-w-md">
+        <h1 className="text-[1.25rem] font-semibold text-(--text-primary) mb-2">Forgot password</h1>
+        <p className="text-sm text-(--text-secondary) mb-6">
           Enter the email address for your account. Password reset is only available for email
           logins — not student numbers or phone numbers.
         </p>
@@ -77,7 +77,7 @@ export default function ForgotPasswordPage() {
             placeholder="you@example.com"
           />
 
-          {error ? <p className="text-sm text-[#c0392b]">{error}</p> : null}
+          {error ? <p className="text-sm text-[var(--danger)]">{error}</p> : null}
           {success ? <p className="text-sm text-[#1b8a5a]">{success}</p> : null}
 
           <Button type="submit" className="w-full" isLoading={isLoading}>
