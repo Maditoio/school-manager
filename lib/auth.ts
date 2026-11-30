@@ -2,11 +2,6 @@ import NextAuth, { DefaultSession, type Session } from "next-auth"
 import Credentials from "next-auth/providers/credentials"
 import { headers } from "next/headers"
 import { UserRole } from "@prisma/client"
-import {
-  authenticateCredentials,
-  toCredentialsSignin,
-  AuthCredentialsError,
-} from "@/lib/authenticate-credentials"
 import { getSessionFromBearerHeader } from "@/lib/mobile-auth"
 
 declare module "next-auth" {
@@ -61,6 +56,13 @@ const nextAuth = NextAuth({
           return null
         }
 
+        // Dynamic import keeps bcrypt/prisma out of the Edge middleware bundle.
+        const {
+          authenticateCredentials,
+          toCredentialsSignin,
+          AuthCredentialsError,
+        } = await import('@/lib/authenticate-credentials')
+
         try {
           return await authenticateCredentials({
             email: String(credentials.email),
@@ -68,7 +70,13 @@ const nextAuth = NextAuth({
             schoolCode: credentials.schoolCode ? String(credentials.schoolCode) : null,
           })
         } catch (error) {
-          if (error instanceof AuthCredentialsError) {
+          if (
+            error instanceof AuthCredentialsError ||
+            (typeof error === 'object' &&
+              error !== null &&
+              'code' in error &&
+              typeof (error as { code: unknown }).code === 'string')
+          ) {
             toCredentialsSignin(error)
           }
           console.error('Auth error:', error)
@@ -156,8 +164,11 @@ export const { handlers, signIn, signOut } = nextAuth
 export async function auth(): Promise<Session | null> {
   try {
     const h = await headers()
-    const mobile = await getSessionFromBearerHeader(h.get('authorization'))
-    if (mobile) return mobile
+    const authorization = h.get('authorization')
+    if (authorization?.startsWith('Bearer ')) {
+      const mobile = await getSessionFromBearerHeader(authorization)
+      if (mobile) return mobile
+    }
   } catch {
     // headers() can fail outside a request context
   }

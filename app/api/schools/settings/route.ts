@@ -22,8 +22,11 @@ const VALID_CURRENCIES = ['USD', 'ZAR', 'FCFA', 'CDF', 'TZH'] as const
 export async function GET() {
   try {
     const session = await auth()
-    if (!session?.user || !hasRole(session.user.role, ['SCHOOL_ADMIN', 'DEPUTY_ADMIN', 'FINANCE', 'FINANCE_MANAGER', 'TEACHER'])) {
+    if (!session?.user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+    }
+    if (!hasRole(session.user.role, ['SCHOOL_ADMIN', 'DEPUTY_ADMIN', 'FINANCE', 'FINANCE_MANAGER', 'TEACHER'])) {
+      return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
     }
 
     const schoolId = await resolveSchoolId(session.user)

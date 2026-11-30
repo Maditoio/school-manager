@@ -143,17 +143,16 @@ export async function authenticateCredentials(
   })()
 
   let schoolIdFilter: string | null = null
-  let schoolCodeInvalid = false
   if (schoolCodeInput) {
     const school = await prisma.school.findUnique({
       where: { code: schoolCodeInput },
       select: { id: true },
     })
     if (!school) {
-      schoolCodeInvalid = true
-    } else {
-      schoolIdFilter = school.id
+      // Wrong school code must not look like a bad password.
+      throwAuthCode('school_required')
     }
+    schoolIdFilter = school.id
   }
 
   let user: AuthUserRecord | null = null
@@ -168,24 +167,18 @@ export async function authenticateCredentials(
     })
 
   if (normalizedEmail.includes('@')) {
-    if (!schoolCodeInvalid) {
-      user = await prisma.user.findFirst({
-        where: {
-          email: { equals: normalizedEmail, mode: 'insensitive' },
-          ...(schoolIdFilter ? { schoolId: schoolIdFilter } : {}),
-        },
-        include: { school: true },
-      })
-    }
+    user = await prisma.user.findFirst({
+      where: {
+        email: { equals: normalizedEmail, mode: 'insensitive' },
+        ...(schoolIdFilter ? { schoolId: schoolIdFilter } : {}),
+      },
+      include: { school: true },
+    })
 
     if (!user) {
       user = await findSuperAdminByEmail()
-      if (!user && schoolCodeInvalid) {
-        return null
-      }
     }
   } else if (phoneUsername) {
-    if (schoolCodeInvalid) return null
     user = await prisma.user.findFirst({
       where: {
         OR: [
@@ -197,7 +190,6 @@ export async function authenticateCredentials(
       include: { school: true },
     })
   } else {
-    if (schoolCodeInvalid) return null
     user = await resolveUsernameOrAdmissionLogin(rawIdentifier, schoolIdFilter)
   }
 

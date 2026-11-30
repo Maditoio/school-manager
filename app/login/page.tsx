@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { signIn } from 'next-auth/react'
-import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import Image from 'next/image'
 import Link from 'next/link'
@@ -12,7 +11,6 @@ const fieldClassName =
   'ui-input w-full rounded-[6px] px-3.5 py-3 text-sm outline-none transition-colors duration-150 placeholder:text-(--placeholder)'
 
 export default function LoginPage() {
-  const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [schoolCode, setSchoolCode] = useState('')
@@ -64,14 +62,16 @@ export default function LoginPage() {
         } else {
           setError('Invalid email or password. Please check your credentials and try again.')
         }
-      } else {
-        router.push('/')
-        router.refresh()
+        setIsLoading(false)
+        return
       }
+
+      // Full navigation so the session cookie is included on the next request
+      // (client router.push can race the cookie and bounce back to /login).
+      window.location.assign('/')
     } catch (err) {
       console.error('Login error:', err)
       setError('An unexpected error occurred. Please try again.')
-    } finally {
       setIsLoading(false)
     }
   }
