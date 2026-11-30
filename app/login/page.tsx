@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Button'
 import Image from 'next/image'
 import Link from 'next/link'
+import { Eye, EyeOff } from 'lucide-react'
 
 const fieldClassName =
   'ui-input w-full rounded-[6px] px-3.5 py-3 text-sm outline-none transition-colors duration-150 placeholder:text-(--placeholder)'
@@ -18,6 +19,7 @@ export default function LoginPage() {
   const [error, setError] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const [rememberMe, setRememberMe] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -90,21 +92,20 @@ export default function LoginPage() {
           <div className="absolute inset-0 bg-[#0a2540]/72" />
 
           <div className="relative z-10">
-            <Image
-              src="/azelio-logo.png"
-              alt="Azelio"
-              width={56}
-              height={56}
-              className="rounded-[10px]"
-              priority
+            <img
+              src="/Mumba%20logo%20white.svg"
+              alt="Mumba"
+              width={120}
+              height={108}
+              className="h-14 w-auto"
             />
           </div>
 
-          <div className="relative z-10 max-w-xl space-y-6">
+          <div className="relative z-10 max-w-2xl space-y-6">
             <p className="text-sm font-semibold uppercase tracking-[0.1em] text-white/75">
-              Azelio
+              Mumba
             </p>
-            <h1 className="text-[3.5rem] font-semibold leading-[1.1] tracking-[-0.03em] text-white">
+            <h1 className="text-[4.5rem] font-semibold leading-[1.08] tracking-[-0.03em] text-white">
               AI School Management, Simplified.
             </h1>
             <p className="text-lg leading-relaxed text-white/85">
@@ -121,16 +122,22 @@ export default function LoginPage() {
         <main className="flex items-center justify-center px-4 py-10 sm:px-8">
           <div className="w-full max-w-[26rem]">
             <div className="mb-8 flex items-center gap-3 lg:hidden">
-              <Image
-                src="/azelio-logo.png"
-                alt="Azelio"
+              <img
+                src="/Mumba%20logo.svg"
+                alt="Mumba"
                 width={40}
-                height={40}
-                className="rounded-[6px]"
-                priority
+                height={36}
+                className="h-10 w-auto dark-theme-hide"
+              />
+              <img
+                src="/Mumba%20logo%20white.svg"
+                alt="Mumba"
+                width={40}
+                height={36}
+                className="hidden h-10 w-auto dark-theme-show"
               />
               <div>
-                <p className="text-sm font-semibold text-(--text-primary)">Azelio</p>
+                <p className="text-sm font-semibold text-(--text-primary)">Mumba</p>
                 <p className="text-xs text-(--text-secondary)">School management</p>
               </div>
             </div>
@@ -193,16 +200,27 @@ export default function LoginPage() {
                       Forgot? →
                     </Link>
                   </div>
-                  <input
-                    id="password"
-                    type="password"
-                    value={password}
-                    onChange={(e) => setPassword(e.target.value)}
-                    required
-                    autoComplete="current-password"
-                    placeholder="Enter your password"
-                    className={fieldClassName}
-                  />
+                  <div className="relative">
+                    <input
+                      id="password"
+                      type={showPassword ? 'text' : 'password'}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                      autoComplete="current-password"
+                      placeholder="Enter your password"
+                      className={`${fieldClassName} pr-11`}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((v) => !v)}
+                      aria-label={showPassword ? 'Hide password' : 'Show password'}
+                      aria-pressed={showPassword}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-[6px] p-1.5 text-(--text-secondary) transition-colors duration-150 hover:text-(--text-primary)"
+                    >
+                      {showPassword ? <EyeOff size={18} strokeWidth={1.75} /> : <Eye size={18} strokeWidth={1.75} />}
+                    </button>
+                  </div>
                 </div>
 
                 <div className="flex items-center gap-2 pt-1">
@@ -230,6 +248,18 @@ export default function LoginPage() {
           </div>
         </main>
       </div>
+
+      <style jsx global>{`
+        html[data-theme='dark'] .dark-theme-hide {
+          display: none !important;
+        }
+        html:not([data-theme='dark']) .dark-theme-show {
+          display: none !important;
+        }
+        html[data-theme='dark'] .dark-theme-show {
+          display: block !important;
+        }
+      `}</style>
     </div>
   )
 }
