@@ -70,12 +70,18 @@ const nextAuth = NextAuth({
             schoolCode: credentials.schoolCode ? String(credentials.schoolCode) : null,
           })
         } catch (error) {
+          if (error instanceof AuthCredentialsError) {
+            toCredentialsSignin(error)
+          }
+          // AuthCredentialsError can fail instanceof across bundles — map known codes only.
           if (
-            error instanceof AuthCredentialsError ||
-            (typeof error === 'object' &&
-              error !== null &&
-              'code' in error &&
-              typeof (error as { code: unknown }).code === 'string')
+            typeof error === 'object' &&
+            error !== null &&
+            'code' in error &&
+            typeof (error as { code: unknown }).code === 'string' &&
+            ['school_required', 'account_suspended', 'school_inactive'].includes(
+              (error as { code: string }).code,
+            )
           ) {
             toCredentialsSignin(error)
           }

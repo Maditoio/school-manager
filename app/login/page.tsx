@@ -175,7 +175,7 @@ export default function LoginPage() {
 
                 <div>
                   <label htmlFor="schoolCode" className="mb-1.5 block text-sm font-medium text-(--text-primary)">
-                    School code
+                    School code <span className="font-normal text-(--text-secondary)">(optional)</span>
                   </label>
                   <input
                     id="schoolCode"
@@ -183,7 +183,7 @@ export default function LoginPage() {
                     value={schoolCode}
                     onChange={(e) => setSchoolCode(e.target.value.toUpperCase())}
                     autoComplete="organization"
-                    placeholder="e.g. AZELIO01"
+                    placeholder="Only if your school asks for it"
                     className={fieldClassName}
                   />
                 </div>

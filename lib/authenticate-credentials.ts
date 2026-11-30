@@ -143,16 +143,16 @@ export async function authenticateCredentials(
   })()
 
   let schoolIdFilter: string | null = null
+  // Invalid/unknown school codes are ignored for email login (same as before).
+  // school_required is only for ambiguous username/admission matches across schools.
   if (schoolCodeInput) {
     const school = await prisma.school.findUnique({
       where: { code: schoolCodeInput },
       select: { id: true },
     })
-    if (!school) {
-      // Wrong school code must not look like a bad password.
-      throwAuthCode('school_required')
+    if (school) {
+      schoolIdFilter = school.id
     }
-    schoolIdFilter = school.id
   }
 
   let user: AuthUserRecord | null = null
@@ -167,13 +167,26 @@ export async function authenticateCredentials(
     })
 
   if (normalizedEmail.includes('@')) {
-    user = await prisma.user.findFirst({
-      where: {
-        email: { equals: normalizedEmail, mode: 'insensitive' },
-        ...(schoolIdFilter ? { schoolId: schoolIdFilter } : {}),
-      },
-      include: { school: true },
-    })
+    // Prefer school-scoped match when a valid code was provided, then fall back
+    // to global email match so admins can still sign in without a school code.
+    if (schoolIdFilter) {
+      user = await prisma.user.findFirst({
+        where: {
+          email: { equals: normalizedEmail, mode: 'insensitive' },
+          schoolId: schoolIdFilter,
+        },
+        include: { school: true },
+      })
+    }
+
+    if (!user) {
+      user = await prisma.user.findFirst({
+        where: {
+          email: { equals: normalizedEmail, mode: 'insensitive' },
+        },
+        include: { school: true },
+      })
+    }
 
     if (!user) {
       user = await findSuperAdminByEmail()
