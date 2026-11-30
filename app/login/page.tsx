@@ -94,7 +94,7 @@ export default function LoginPage() {
           <div className="relative z-10">
             <img
               src="/Mumba%20logo%20white.svg"
-              alt="Mumba"
+              alt=""
               width={120}
               height={108}
               className="h-14 w-auto"
@@ -102,9 +102,6 @@ export default function LoginPage() {
           </div>
 
           <div className="relative z-10 max-w-2xl space-y-6">
-            <p className="text-sm font-semibold uppercase tracking-[0.1em] text-white/75">
-              Mumba
-            </p>
             <h1 className="text-[4.5rem] font-semibold leading-[1.08] tracking-[-0.03em] text-white">
               AI School Management, Simplified.
             </h1>
@@ -124,21 +121,20 @@ export default function LoginPage() {
             <div className="mb-8 flex items-center gap-3 lg:hidden">
               <img
                 src="/Mumba%20logo.svg"
-                alt="Mumba"
+                alt=""
                 width={40}
                 height={36}
                 className="h-10 w-auto dark-theme-hide"
               />
               <img
                 src="/Mumba%20logo%20white.svg"
-                alt="Mumba"
+                alt=""
                 width={40}
                 height={36}
                 className="hidden h-10 w-auto dark-theme-show"
               />
               <div>
-                <p className="text-sm font-semibold text-(--text-primary)">Mumba</p>
-                <p className="text-xs text-(--text-secondary)">School management</p>
+                <p className="text-sm font-semibold text-(--text-primary)">School management</p>
               </div>
             </div>
 
@@ -175,7 +171,7 @@ export default function LoginPage() {
 
                 <div>
                   <label htmlFor="schoolCode" className="mb-1.5 block text-sm font-medium text-(--text-primary)">
-                    School code <span className="font-normal text-(--text-secondary)">(optional)</span>
+                    School code
                   </label>
                   <input
                     id="schoolCode"
@@ -183,7 +179,7 @@ export default function LoginPage() {
                     value={schoolCode}
                     onChange={(e) => setSchoolCode(e.target.value.toUpperCase())}
                     autoComplete="organization"
-                    placeholder="Only if your school asks for it"
+                    placeholder="e.g. AZELIO01"
                     className={fieldClassName}
                   />
                 </div>
