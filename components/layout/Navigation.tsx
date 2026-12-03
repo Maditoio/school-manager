@@ -40,6 +40,10 @@ import {
   NotebookPen,
   BookMarked,
   TrendingUp,
+  Boxes,
+  Package,
+  Library,
+  ArrowLeftRight,
 } from 'lucide-react'
 
 export interface NavItem {
@@ -99,6 +103,10 @@ const iconBySegment: Record<string, React.ComponentType<{ className?: string }>>
   'interaction-logs': Search,
   salaries: BadgeDollarSign,
   'deletion-requests': Trash2,
+  assets: Boxes,
+  inventory: Package,
+  books: Library,
+  'book-loans': ArrowLeftRight,
   settings: Settings,
 }
 

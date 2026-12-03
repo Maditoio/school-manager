@@ -44,6 +44,11 @@ model School {
   parentInteractions           ParentInteraction[]
   results                      Result[]
   schoolAuditLogs              SchoolAuditLog[]
+  assets                       Asset[]
+  stockItems                   StockItem[]
+  stockMovements               StockMovement[]
+  books                        Book[]
+  bookLoans                    BookLoan[]
   schoolBilling                SchoolBilling?
   schoolSettings               SchoolSettings?
   reportTemplates              ReportTemplate[]
@@ -182,6 +187,8 @@ model User {
   parentComplaints               ParentComplaint[]       @relation("ParentComplaints")
   parentInteractions             ParentInteraction[]     @relation("ParentInteractions")
   schoolAuditLogs                SchoolAuditLog[]        @relation("SchoolAuditActor")
+  stockMovements                 StockMovement[]         @relation("StockMovementActor")
+  bookLoansAsTeacher             BookLoan[]              @relation("BookLoanTeacher")
   classHistoryChanges            StudentClassHistory[]   @relation("ClassHistoryChangedBy")
   studentStatusChanges           StudentStatusHistory[]  @relation("StudentStatusChangedBy")
   students                       Student[]               @relation("ParentStudents")
@@ -375,6 +382,7 @@ model Student {
   courseEnrollments      CourseEnrollment[]
   courseRatings          CourseRating[]
   studentCourseProfiles  StudentCourseProfile[]
+  bookLoans              BookLoan[]
   class                  Class                    @relation(fields: [classId], references: [id])
   parent                 User?                    @relation("ParentStudents", fields: [parentId], references: [id])
   user                   User?                    @relation("StudentUser", fields: [userId], references: [id])
@@ -1408,4 +1416,175 @@ model DemoRequest {
   @@index([email])
   @@index([createdAt])
   @@map("demo_requests")
+}
+
+// ─────────────────────────────────────────────────────────────────────
+// Resources: assets, stock / inventory, library (books + loans)
+// ─────────────────────────────────────────────────────────────────────
+
+enum AssetCategory {
+  ELECTRONICS
+  LAB_EQUIPMENT
+  APPLIANCE
+  VEHICLE
+  FURNITURE
+  SPORTS_EQUIPMENT
+  OTHER
+}
+
+enum AssetStatus {
+  IN_USE
+  MAINTENANCE
+  RETIRED
+}
+
+enum StockCategory {
+  STATIONERY
+  CLEANING
+  OFFICE_PRINTING
+  KITCHEN
+  LAB_SUPPLIES
+  MAINTENANCE
+  OTHER
+}
+
+enum StockMovementType {
+  INITIAL
+  IN
+  OUT
+  ADJUSTMENT
+}
+
+enum BorrowerType {
+  STUDENT
+  TEACHER
+}
+
+enum BookLoanStatus {
+  ISSUED
+  RETURNED
+  LOST
+}
+
+model Asset {
+  id           String        @id @default(uuid())
+  schoolId     String        @map("school_id")
+  assetTag     String        @map("asset_tag")
+  name         String
+  category     AssetCategory @default(OTHER)
+  location     String?
+  purchaseDate DateTime?     @map("purchase_date") @db.Date
+  cost         Float         @default(0)
+  status       AssetStatus   @default(IN_USE)
+  serialNumber String?       @map("serial_number")
+  supplier     String?
+  notes        String?
+  createdById  String?       @map("created_by_id")
+  updatedById  String?       @map("updated_by_id")
+  createdAt    DateTime      @default(now()) @map("created_at")
+  updatedAt    DateTime      @updatedAt @map("updated_at")
+  school       School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@unique([schoolId, assetTag])
+  @@index([schoolId])
+  @@index([schoolId, status])
+  @@index([schoolId, category])
+  @@map("assets")
+}
+
+model StockItem {
+  id           String          @id @default(uuid())
+  schoolId     String          @map("school_id")
+  name         String
+  category     StockCategory   @default(OTHER)
+  unit         String          @default("unit")
+  quantity     Float           @default(0)
+  reorderLevel Float           @default(0) @map("reorder_level")
+  unitCost     Float?          @map("unit_cost")
+  supplier     String?
+  notes        String?
+  createdById  String?         @map("created_by_id")
+  createdAt    DateTime        @default(now()) @map("created_at")
+  updatedAt    DateTime        @updatedAt @map("updated_at")
+  school       School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  movements    StockMovement[]
+
+  @@index([schoolId])
+  @@index([schoolId, category])
+  @@map("stock_items")
+}
+
+model StockMovement {
+  id             String            @id @default(uuid())
+  schoolId       String            @map("school_id")
+  itemId         String            @map("item_id")
+  type           StockMovementType
+  /// Signed change applied to the item's quantity (negative for OUT).
+  quantityChange Float             @map("quantity_change")
+  balanceAfter   Float             @map("balance_after")
+  note           String?
+  actorId        String?           @map("actor_id")
+  createdAt      DateTime          @default(now()) @map("created_at")
+  actor          User?             @relation("StockMovementActor", fields: [actorId], references: [id], onDelete: SetNull)
+  item           StockItem         @relation(fields: [itemId], references: [id], onDelete: Cascade)
+  school         School            @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+
+  @@index([schoolId])
+  @@index([itemId, createdAt])
+  @@map("stock_movements")
+}
+
+model Book {
+  id              String     @id @default(uuid())
+  schoolId        String     @map("school_id")
+  title           String
+  author          String?
+  isbn            String?
+  category        String?
+  publisher       String?
+  publicationYear Int?       @map("publication_year")
+  shelfLocation   String?    @map("shelf_location")
+  totalCopies     Int        @default(1) @map("total_copies")
+  notes           String?
+  createdById     String?    @map("created_by_id")
+  createdAt       DateTime   @default(now()) @map("created_at")
+  updatedAt       DateTime   @updatedAt @map("updated_at")
+  school          School     @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  loans           BookLoan[]
+
+  @@index([schoolId])
+  @@index([schoolId, title])
+  @@map("books")
+}
+
+model BookLoan {
+  id           String         @id @default(uuid())
+  schoolId     String         @map("school_id")
+  bookId       String         @map("book_id")
+  borrowerType BorrowerType   @map("borrower_type")
+  studentId    String?        @map("student_id")
+  teacherId    String?        @map("teacher_id")
+  /// Snapshot of the borrower's name so history survives record changes.
+  borrowerName String         @map("borrower_name")
+  issuedAt     DateTime       @default(now()) @map("issued_at")
+  dueDate      DateTime       @map("due_date") @db.Date
+  returnedAt   DateTime?      @map("returned_at")
+  status       BookLoanStatus @default(ISSUED)
+  issuedById   String?        @map("issued_by_id")
+  returnedById String?        @map("returned_by_id")
+  notes        String?
+  createdAt    DateTime       @default(now()) @map("created_at")
+  updatedAt    DateTime       @updatedAt @map("updated_at")
+  book         Book           @relation(fields: [bookId], references: [id], onDelete: Cascade)
+  school       School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  student      Student?       @relation(fields: [studentId], references: [id], onDelete: SetNull)
+  teacher      User?          @relation("BookLoanTeacher", fields: [teacherId], references: [id], onDelete: SetNull)
+
+  @@index([schoolId])
+  @@index([bookId])
+  @@index([studentId])
+  @@index([teacherId])
+  @@index([schoolId, status])
+  @@index([schoolId, dueDate])
+  @@map("book_loans")
 }

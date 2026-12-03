@@ -34,6 +34,12 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   { label: 'Fund Requests',  href: '/admin/fund-requests' },
   { label: 'School invoice', href: '/admin/billing' },
 
+  // ── Resources (school property, consumables, library) ─────────────
+  { label: 'Assets',            href: '/admin/assets' },
+  { label: 'Stock / Inventory', href: '/admin/inventory' },
+  { label: 'Books Catalog',     href: '/admin/books' },
+  { label: 'Issue / Return',    href: '/admin/book-loans' },
+
   // ── Communications ────────────────────────────────────────────────
   { label: 'Announcements', href: '/admin/announcements' },
   { label: 'Messages',      href: '/admin/messages' },
