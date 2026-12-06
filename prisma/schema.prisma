@@ -91,6 +91,7 @@ model SchoolSettings {
   activeTemplateId          String?         @map("active_template_id")
   allowCrossSchoolCourses   Boolean         @default(false) @map("allow_cross_school_courses")
   videoCoursesEnabled       Boolean         @default(true) @map("video_courses_enabled")
+  libraryLoanDays           Int             @default(14) @map("library_loan_days")
   createdAt                 DateTime        @default(now()) @map("created_at")
   updatedAt                 DateTime        @updatedAt @map("updated_at")
   school                    School          @relation(fields: [schoolId], references: [id], onDelete: Cascade)

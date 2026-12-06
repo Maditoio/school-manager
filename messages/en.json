@@ -50,6 +50,9 @@
     "inventory": "Stock / Inventory",
     "booksCatalog": "Books Catalog",
     "issueReturn": "Issue / Return",
+    "financeGroup": "Finance",
+    "libraryGroup": "Library",
+    "assetsAndStock": "Assets & Stock",
     "dashboard": "Dashboard",
     "home": "Home",
     "students": "Students",
@@ -2795,6 +2798,12 @@
     "confirmLostDesc": "This copy will be removed from the library's available stock. This cannot be undone.",
     "failedReturn": "Failed to update loan",
     "markedLost": "Book marked as lost",
-    "returned": "Book returned successfully"
+    "returned": "Book returned successfully",
+    "loanDaysLabel": "Loan period (days)",
+    "loanDaysHint": "Default due date proposed when issuing a book. Can be changed for each loan.",
+    "loanDaysReadOnly": "Set by the school administrator. Can be changed for each loan.",
+    "loanDaysInvalid": "Enter a whole number of days between 1 and 365.",
+    "loanDaysSaved": "Loan period saved",
+    "loanDaysFailed": "Failed to save the loan period"
   }
 }

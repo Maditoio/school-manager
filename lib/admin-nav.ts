@@ -29,16 +29,18 @@ export const ADMIN_NAV_ITEMS: NavItem[] = [
   { label: 'Report Templates',  href: '/admin/report-templates',  group: 'Academic' },
 
   // ── Finance (daily money first; invoice last) ─────────────────────
-  { label: 'Fees',           href: '/admin/fees' },
-  { label: 'Expenses',       href: '/admin/expenses' },
-  { label: 'Fund Requests',  href: '/admin/fund-requests' },
-  { label: 'School invoice', href: '/admin/billing' },
+  { label: 'Fees',           href: '/admin/fees',          group: 'Finance' },
+  { label: 'Expenses',       href: '/admin/expenses',      group: 'Finance' },
+  { label: 'Fund Requests',  href: '/admin/fund-requests', group: 'Finance' },
+  { label: 'School invoice', href: '/admin/billing',       group: 'Finance' },
 
-  // ── Resources (school property, consumables, library) ─────────────
-  { label: 'Assets',            href: '/admin/assets' },
-  { label: 'Stock / Inventory', href: '/admin/inventory' },
-  { label: 'Books Catalog',     href: '/admin/books' },
-  { label: 'Issue / Return',    href: '/admin/book-loans' },
+  // ── Assets & Stock (school property and consumables) ──────────────
+  { label: 'Assets',            href: '/admin/assets',    group: 'Assets & Stock' },
+  { label: 'Stock / Inventory', href: '/admin/inventory', group: 'Assets & Stock' },
+
+  // ── Library (catalog and lending) ─────────────────────────────────
+  { label: 'Books Catalog',  href: '/admin/books',      group: 'Library' },
+  { label: 'Issue / Return', href: '/admin/book-loans', group: 'Library' },
 
   // ── Communications ────────────────────────────────────────────────
   { label: 'Announcements', href: '/admin/announcements' },

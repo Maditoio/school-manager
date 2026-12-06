@@ -39,6 +39,9 @@
     "inventory": "Hifadhi / Hesabu ya bidhaa",
     "booksCatalog": "Orodha ya vitabu",
     "issueReturn": "Kukopesha / Kurudisha",
+    "financeGroup": "Fedha",
+    "libraryGroup": "Maktaba",
+    "assetsAndStock": "Mali na hifadhi",
     "dashboard": "Dashibodi",
     "home": "Nyumbani",
     "students": "Wanafunzi",
@@ -2708,6 +2711,12 @@
     "confirmLostDesc": "Nakala hii itaondolewa kwenye hifadhi ya maktaba inayopatikana. Haiwezi kutenduliwa.",
     "failedReturn": "Imeshindwa kusasisha mkopo",
     "markedLost": "Kitabu kimewekwa kama kimepotea",
-    "returned": "Kitabu kimerudishwa kwa mafanikio"
+    "returned": "Kitabu kimerudishwa kwa mafanikio",
+    "loanDaysLabel": "Muda wa mkopo (siku)",
+    "loanDaysHint": "Tarehe ya kurudisha inayopendekezwa wakati wa kukopesha kitabu. Inaweza kubadilishwa kwa kila mkopo.",
+    "loanDaysReadOnly": "Imewekwa na msimamizi wa shule. Inaweza kubadilishwa kwa kila mkopo.",
+    "loanDaysInvalid": "Weka nambari kamili ya siku kati ya 1 na 365.",
+    "loanDaysSaved": "Muda wa mkopo umehifadhiwa",
+    "loanDaysFailed": "Imeshindwa kuhifadhi muda wa mkopo"
   }
 }

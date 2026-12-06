@@ -112,6 +112,9 @@ const iconBySegment: Record<string, React.ComponentType<{ className?: string }>>
 
 const groupIconByName: Record<string, React.ComponentType<{ className?: string }>> = {
   Academic: Layers,
+  Finance: Wallet,
+  'Assets & Stock': Boxes,
+  Library: Library,
 }
 
 function getIconFromHref(href: string) {
@@ -248,7 +251,7 @@ export function Sidebar({ items, user, onLogout, appName = 'Azelio', onDesktopWi
         } ${
           isActive
             ? 'bg-linear-to-r from-indigo-500/90 to-blue-500/80 text-white shadow-[0_8px_24px_rgba(79,70,229,0.35)]'
-            : 'text-slate-300 hover:bg-white/8 hover:backdrop-blur-sm hover:shadow-[0_8px_24px_rgba(59,130,246,0.12)]'
+            : 'text-slate-100 hover:text-white hover:bg-white/8 hover:backdrop-blur-sm hover:shadow-[0_8px_24px_rgba(59,130,246,0.12)]'
         }`}
       >
         <span
@@ -335,13 +338,13 @@ export function Sidebar({ items, user, onLogout, appName = 'Azelio', onDesktopWi
                 <button
                   type="button"
                   onClick={() => isOpen && toggleGroup(name)}
-                  title={isOpen ? undefined : name}
+                  title={isOpen ? undefined : t(name)}
                   className={`group relative flex h-10 w-full items-center overflow-hidden rounded-xl transition-all duration-200 ${
                     isOpen ? 'px-3' : 'justify-center px-0'
                   } ${
                     hasActiveChild && !isExpanded
                       ? 'bg-white/8 text-indigo-300'
-                      : 'text-slate-400 hover:bg-white/5 hover:text-slate-200'
+                      : 'text-slate-200 hover:bg-white/5 hover:text-white'
                   }`}
                 >
                   <GroupIcon className="h-4 w-4 shrink-0" />
@@ -359,7 +362,7 @@ export function Sidebar({ items, user, onLogout, appName = 'Azelio', onDesktopWi
                   </span>
                   {isOpen && (
                     <ChevronRight
-                      className="h-3 w-3 shrink-0 transition-transform duration-200 text-slate-500"
+                      className="h-3 w-3 shrink-0 transition-transform duration-200 text-slate-300"
                       style={{ transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)' }}
                     />
                   )}
@@ -396,7 +399,7 @@ export function Sidebar({ items, user, onLogout, appName = 'Azelio', onDesktopWi
             }}
           >
             <p className="max-w-28 truncate text-[0.8125rem] font-semibold text-slate-100">{user.name}</p>
-            <p className="max-w-28 truncate text-[0.6875rem] text-slate-400">{user.role}</p>
+            <p className="max-w-28 truncate text-[0.6875rem] text-slate-300">{user.role}</p>
           </div>
           <button
             type="button"

@@ -43,6 +43,7 @@ export async function GET() {
       feesDueDayOfMonth: number
       invoiceActiveMonths: number[]
       allowCrossSchoolCourses: boolean
+      libraryLoanDays: number
       videoCoursesEnabled?: boolean
     } | null
 
@@ -60,6 +61,7 @@ export async function GET() {
           feesDueDayOfMonth: true,
           invoiceActiveMonths: true,
           allowCrossSchoolCourses: true,
+          libraryLoanDays: true,
           videoCoursesEnabled: true,
         },
       })
@@ -79,6 +81,7 @@ export async function GET() {
           feesDueDayOfMonth: true,
           invoiceActiveMonths: true,
           allowCrossSchoolCourses: true,
+          libraryLoanDays: true,
         },
       })
     }
@@ -94,6 +97,7 @@ export async function GET() {
       feesDueDayOfMonth: settings?.feesDueDayOfMonth ?? 15,
       invoiceActiveMonths: settings?.invoiceActiveMonths ?? [],
       allowCrossSchoolCourses: settings?.allowCrossSchoolCourses ?? false,
+      libraryLoanDays: settings?.libraryLoanDays ?? 14,
       videoCoursesEnabled: settings?.videoCoursesEnabled ?? true,
     })
   } catch (error) {
@@ -124,6 +128,7 @@ export async function PATCH(request: NextRequest) {
       invoiceDayOfMonth?: number
       feesDueDayOfMonth?: number
       invoiceActiveMonths?: number[]
+      libraryLoanDays?: number
       videoCoursesEnabled?: boolean
     } = {}
 
@@ -177,6 +182,14 @@ export async function PATCH(request: NextRequest) {
 
     if (body.videoCoursesEnabled !== undefined) {
       updateData.videoCoursesEnabled = Boolean(body.videoCoursesEnabled)
+    }
+
+    if (body.libraryLoanDays !== undefined) {
+      const days = Number(body.libraryLoanDays)
+      if (!Number.isInteger(days) || days < 1 || days > 365) {
+        return NextResponse.json({ error: 'libraryLoanDays must be an integer 1–365' }, { status: 400 })
+      }
+      updateData.libraryLoanDays = days
     }
 
     if (body.invoiceDayOfMonth !== undefined) {
@@ -240,6 +253,7 @@ export async function PATCH(request: NextRequest) {
       feesDueDayOfMonth: settings.feesDueDayOfMonth,
       invoiceActiveMonths: settings.invoiceActiveMonths,
       allowCrossSchoolCourses: (settings as Record<string, unknown>).allowCrossSchoolCourses ?? false,
+      libraryLoanDays: (settings as Record<string, unknown>).libraryLoanDays ?? 14,
       videoCoursesEnabled: (settings as Record<string, unknown>).videoCoursesEnabled ?? true,
     })
   } catch (error) {

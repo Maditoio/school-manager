@@ -181,7 +181,14 @@ export function DashboardLayout({ children, user, navItems }: LayoutProps) {
 
     if (isSchoolAdmin && !enhancedNavItems.some((item) => item.href === '/admin/expenses')) {
       const insertAfter = enhancedNavItems.findIndex((item) => item.href === '/admin/fees')
-      const expensesItem = { label: 'Expenses', href: '/admin/expenses', icon: '🧾' }
+      // Inherit the Fees group (Finance) so the item lands inside the collapsible group
+      const feesItem = insertAfter >= 0 ? enhancedNavItems[insertAfter] : undefined
+      const expensesItem = {
+        label: 'Expenses',
+        href: '/admin/expenses',
+        icon: '🧾',
+        ...(feesItem?.group ? { group: feesItem.group } : {}),
+      }
 
       if (insertAfter >= 0) {
         enhancedNavItems.splice(insertAfter + 1, 0, expensesItem)
@@ -191,11 +198,17 @@ export function DashboardLayout({ children, user, navItems }: LayoutProps) {
     }
 
     if (isSchoolAdmin && !enhancedNavItems.some((item) => item.href === '/admin/users')) {
-      const insertAfter = enhancedNavItems.findIndex((item) => item.href === '/admin/expenses')
+      // Users is an ungrouped system item: keep it out of the Finance group,
+      // placing it just before Settings (or after Expenses for flat nav lists).
       const usersItem = { label: 'Users', href: '/admin/users', icon: '👥' }
+      const settingsIndex = enhancedNavItems.findIndex((item) => item.href === '/admin/settings')
+      const expensesIndex = enhancedNavItems.findIndex((item) => item.href === '/admin/expenses')
+      const expensesIsGrouped = expensesIndex >= 0 && Boolean(enhancedNavItems[expensesIndex].group)
 
-      if (insertAfter >= 0) {
-        enhancedNavItems.splice(insertAfter + 1, 0, usersItem)
+      if (settingsIndex >= 0) {
+        enhancedNavItems.splice(settingsIndex, 0, usersItem)
+      } else if (expensesIndex >= 0 && !expensesIsGrouped) {
+        enhancedNavItems.splice(expensesIndex + 1, 0, usersItem)
       } else {
         enhancedNavItems.push(usersItem)
       }

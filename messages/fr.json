@@ -79,6 +79,9 @@
     "inventory": "Stock / Inventaire",
     "booksCatalog": "Catalogue des livres",
     "issueReturn": "Prêt / Retour",
+    "financeGroup": "Finance",
+    "libraryGroup": "Bibliothèque",
+    "assetsAndStock": "Actifs et stock",
     "dashboard": "Tableau de bord",
     "home": "Accueil",
     "students": "Étudiants",
@@ -2795,6 +2798,12 @@
     "searchStudent": "Rechercher un élève par nom ou numéro d'admission",
     "searchTeacher": "Rechercher un enseignant par nom",
     "noBorrowers": "Aucun résultat.",
-    "labelNotes": "Notes"
+    "labelNotes": "Notes",
+    "loanDaysLabel": "Durée de prêt (jours)",
+    "loanDaysHint": "Date de retour proposée par défaut lors d’un prêt. Modifiable pour chaque prêt.",
+    "loanDaysReadOnly": "Définie par l’administrateur de l’école. Modifiable pour chaque prêt.",
+    "loanDaysInvalid": "Saisissez un nombre entier de jours entre 1 et 365.",
+    "loanDaysSaved": "Durée de prêt enregistrée",
+    "loanDaysFailed": "Échec de l’enregistrement de la durée de prêt"
   }
 }

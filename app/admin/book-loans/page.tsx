@@ -7,7 +7,7 @@ import { Button } from '@/components/ui/Button'
 import { Input, Select, TextArea } from '@/components/ui/Form'
 import Table from '@/components/ui/Table'
 import { useToast } from '@/components/ui/Toast'
-import { DetailTabs, KpiStrip, StatusPill } from '@/components/admin/detail'
+import { DetailCard, DetailTabs, KpiStrip, StatusPill } from '@/components/admin/detail'
 import { ResourceModal } from '@/components/admin/resources/ResourceModal'
 import { useConfirmDialog } from '@/lib/useConfirmDialog'
 import { downloadCsv, printReport } from '@/lib/resource-exports'
@@ -54,11 +54,14 @@ interface Borrower {
 }
 
 const PAGE_SIZE = 10
-const DEFAULT_LOAN_DAYS = 14
+const FALLBACK_LOAN_DAYS = 14
+const MIN_LOAN_DAYS = 1
+const MAX_LOAN_DAYS = 365
 
-function defaultDueDate() {
+/** Default due date = today + the school's loan period (still editable per loan). */
+function defaultDueDate(loanDays: number) {
   const date = new Date()
-  date.setDate(date.getDate() + DEFAULT_LOAN_DAYS)
+  date.setDate(date.getDate() + loanDays)
   return date.toISOString().slice(0, 10)
 }
 
@@ -82,12 +85,18 @@ export default function AdminBookLoansPage() {
   const [books, setBooks] = useState<BookOption[]>([])
   const [borrowers, setBorrowers] = useState<Borrower[]>([])
   const [borrowersLoading, setBorrowersLoading] = useState(false)
+  // School-level default loan period (SchoolSettings.libraryLoanDays); only SCHOOL_ADMIN can change it.
+  const [loanDays, setLoanDays] = useState(FALLBACK_LOAN_DAYS)
+  const [loanDaysInput, setLoanDaysInput] = useState(String(FALLBACK_LOAN_DAYS))
+  const [loanDaysLoaded, setLoanDaysLoaded] = useState(false)
+  const [savingLoanDays, setSavingLoanDays] = useState(false)
+  const canEditLoanDays = session?.user?.role === 'SCHOOL_ADMIN'
   const [issueForm, setIssueForm] = useState({
     bookId: '',
     borrowerType: 'STUDENT' as BorrowerType,
     borrowerId: '',
     borrowerQuery: '',
-    dueDate: defaultDueDate(),
+    dueDate: defaultDueDate(FALLBACK_LOAN_DAYS),
     notes: '',
   })
   const [issuing, setIssuing] = useState(false)
@@ -134,6 +143,63 @@ export default function AdminBookLoansPage() {
     if (isReady) void fetchLoans()
   }, [isReady, fetchLoans])
 
+  // Prefetch the school's loan period so the issue form can default the due date from it.
+  useEffect(() => {
+    if (!isReady) return
+    let cancelled = false
+    void (async () => {
+      try {
+        const res = await fetch('/api/schools/settings', { cache: 'no-store' })
+        const data = await res.json()
+        const days = Number(data?.libraryLoanDays)
+        if (!cancelled && res.ok && Number.isInteger(days) && days >= MIN_LOAN_DAYS && days <= MAX_LOAN_DAYS) {
+          setLoanDays(days)
+          setLoanDaysInput(String(days))
+        }
+      } catch {
+        /* keep the 14-day fallback */
+      } finally {
+        if (!cancelled) setLoanDaysLoaded(true)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [isReady])
+
+  const parsedLoanDays = Number(loanDaysInput)
+  const loanDaysValid =
+    loanDaysInput.trim() !== '' &&
+    Number.isInteger(parsedLoanDays) &&
+    parsedLoanDays >= MIN_LOAN_DAYS &&
+    parsedLoanDays <= MAX_LOAN_DAYS
+
+  const handleSaveLoanDays = async () => {
+    if (!loanDaysValid) {
+      showToast(t('loanDaysInvalid', 'Saisissez un nombre entier de jours entre 1 et 365.'), 'warning')
+      return
+    }
+    setSavingLoanDays(true)
+    try {
+      const res = await fetch('/api/schools/settings', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ libraryLoanDays: parsedLoanDays }),
+      })
+      const data = await res.json()
+      if (!res.ok) {
+        showToast(apiErrorMessage(data, t('loanDaysFailed', 'Échec de l’enregistrement de la durée de prêt')), 'error')
+        return
+      }
+      setLoanDays(parsedLoanDays)
+      showToast(t('loanDaysSaved', 'Durée de prêt enregistrée'), 'success')
+    } catch {
+      showToast(t('loanDaysFailed', 'Échec de l’enregistrement de la durée de prêt'), 'error')
+    } finally {
+      setSavingLoanDays(false)
+    }
+  }
+
   const openIssue = useCallback(
     (bookId = '') => {
       setIssueForm({
@@ -141,25 +207,25 @@ export default function AdminBookLoansPage() {
         borrowerType: 'STUDENT',
         borrowerId: '',
         borrowerQuery: '',
-        dueDate: defaultDueDate(),
+        dueDate: defaultDueDate(loanDays),
         notes: '',
       })
       setBorrowers([])
       setShowIssue(true)
       void fetchBookOptions()
     },
-    [fetchBookOptions]
+    [fetchBookOptions, loanDays]
   )
 
   // Deep-link from the Books Catalog: /admin/book-loans?issue=<bookId>
   useEffect(() => {
-    if (!isReady) return
+    if (!isReady || !loanDaysLoaded) return
     const bookId = new URLSearchParams(window.location.search).get('issue')
     if (bookId) {
       openIssue(bookId)
       window.history.replaceState(null, '', window.location.pathname)
     }
-  }, [isReady, openIssue])
+  }, [isReady, loanDaysLoaded, openIssue])
 
   // Debounced borrower search
   useEffect(() => {
@@ -507,6 +573,48 @@ export default function AdminBookLoansPage() {
         </div>
 
         <KpiStrip items={kpiItems} />
+
+        <DetailCard className="flex flex-wrap items-center gap-x-4 gap-y-2 py-3 sm:py-3">
+          <div className="min-w-0 flex-1">
+            <label
+              htmlFor="loan-days"
+              className="block text-[0.6875rem] font-semibold uppercase tracking-[0.07em] ui-text-secondary"
+            >
+              {t('loanDaysLabel', 'Durée de prêt (jours)')}
+            </label>
+            <p className="mt-1 text-sm ui-text-secondary">
+              {canEditLoanDays
+                ? t('loanDaysHint', 'Date de retour proposée par défaut lors d’un prêt. Modifiable pour chaque prêt.')
+                : t('loanDaysReadOnly', 'Définie par l’administrateur de l’école. Modifiable pour chaque prêt.')}
+            </p>
+          </div>
+          <div className="flex items-center gap-3">
+            <input
+              id="loan-days"
+              type="number"
+              inputMode="numeric"
+              min={MIN_LOAN_DAYS}
+              max={MAX_LOAN_DAYS}
+              step={1}
+              className="ui-input w-24"
+              value={loanDaysInput}
+              onChange={(e) => setLoanDaysInput(e.target.value)}
+              disabled={!canEditLoanDays || savingLoanDays}
+              aria-invalid={canEditLoanDays && !loanDaysValid}
+            />
+            {canEditLoanDays ? (
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => void handleSaveLoanDays()}
+                isLoading={savingLoanDays}
+                disabled={!loanDaysValid || parsedLoanDays === loanDays}
+              >
+                {tCommon('save', 'Enregistrer')}
+              </Button>
+            ) : null}
+          </div>
+        </DetailCard>
 
         <DetailTabs
           tabs={tabs}
