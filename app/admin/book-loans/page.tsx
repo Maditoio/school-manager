@@ -4,10 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Download, Plus, Printer } from 'lucide-react'
 import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { Button } from '@/components/ui/Button'
-import { Input, Select, TextArea } from '@/components/ui/Form'
+import { Input, TextArea } from '@/components/ui/Form'
 import Table from '@/components/ui/Table'
 import { useToast } from '@/components/ui/Toast'
 import { DetailCard, DetailTabs, KpiStrip, StatusPill } from '@/components/admin/detail'
+import { IssueSearchPicker, type IssueSearchItem } from '@/components/admin/resources/IssueSearchPicker'
 import { ResourceModal } from '@/components/admin/resources/ResourceModal'
 import { useConfirmDialog } from '@/lib/useConfirmDialog'
 import { downloadCsv, printReport } from '@/lib/resource-exports'
@@ -44,7 +45,11 @@ interface BookOption {
   id: string
   title: string
   author: string | null
+  isbn: string | null
+  category: string | null
+  shelfLocation: string | null
   available: number
+  totalCopies: number
 }
 
 interface Borrower {
@@ -82,9 +87,12 @@ export default function AdminBookLoansPage() {
   const [busyId, setBusyId] = useState<string | null>(null)
 
   const [showIssue, setShowIssue] = useState(false)
-  const [books, setBooks] = useState<BookOption[]>([])
+  const [bookResults, setBookResults] = useState<BookOption[]>([])
+  const [booksLoading, setBooksLoading] = useState(false)
+  const [selectedBook, setSelectedBook] = useState<BookOption | null>(null)
   const [borrowers, setBorrowers] = useState<Borrower[]>([])
   const [borrowersLoading, setBorrowersLoading] = useState(false)
+  const [selectedBorrower, setSelectedBorrower] = useState<Borrower | null>(null)
   // School-level default loan period (SchoolSettings.libraryLoanDays); only SCHOOL_ADMIN can change it.
   const [loanDays, setLoanDays] = useState(FALLBACK_LOAN_DAYS)
   const [loanDaysInput, setLoanDaysInput] = useState(String(FALLBACK_LOAN_DAYS))
@@ -96,6 +104,7 @@ export default function AdminBookLoansPage() {
     borrowerType: 'STUDENT' as BorrowerType,
     borrowerId: '',
     borrowerQuery: '',
+    bookQuery: '',
     dueDate: defaultDueDate(FALLBACK_LOAN_DAYS),
     notes: '',
   })
@@ -120,22 +129,17 @@ export default function AdminBookLoansPage() {
     }
   }, [showToast, t])
 
-  const fetchBookOptions = useCallback(async () => {
+  const fetchBookById = useCallback(async (bookId: string) => {
     try {
-      const res = await fetch('/api/books', { cache: 'no-store' })
+      const res = await fetch(`/api/books/search?id=${encodeURIComponent(bookId)}`, { cache: 'no-store' })
       const data = await res.json()
-      if (res.ok && Array.isArray(data.books)) {
-        setBooks(
-          (data.books as BookOption[]).map((b) => ({
-            id: b.id,
-            title: b.title,
-            author: b.author,
-            available: b.available,
-          }))
-        )
+      const book = res.ok && Array.isArray(data.books) ? (data.books[0] as BookOption | undefined) : undefined
+      if (book) {
+        setSelectedBook(book)
+        setIssueForm((prev) => ({ ...prev, bookId: book.id }))
       }
     } catch {
-      /* ignore — the issue form just shows no books */
+      /* deep-link book stays unselected if lookup fails */
     }
   }, [])
 
@@ -203,18 +207,22 @@ export default function AdminBookLoansPage() {
   const openIssue = useCallback(
     (bookId = '') => {
       setIssueForm({
-        bookId,
+        bookId: '',
         borrowerType: 'STUDENT',
         borrowerId: '',
         borrowerQuery: '',
+        bookQuery: '',
         dueDate: defaultDueDate(loanDays),
         notes: '',
       })
+      setSelectedBook(null)
+      setSelectedBorrower(null)
+      setBookResults([])
       setBorrowers([])
       setShowIssue(true)
-      void fetchBookOptions()
+      if (bookId) void fetchBookById(bookId)
     },
-    [fetchBookOptions, loanDays]
+    [fetchBookById, loanDays]
   )
 
   // Deep-link from the Books Catalog: /admin/book-loans?issue=<bookId>
@@ -227,24 +235,62 @@ export default function AdminBookLoansPage() {
     }
   }, [isReady, loanDaysLoaded, openIssue])
 
-  // Debounced borrower search
+  // Debounced catalog search — results only appear after the user types.
   useEffect(() => {
-    if (!showIssue) return
+    if (!showIssue || selectedBook) return
+    const q = issueForm.bookQuery.trim()
+    if (!q) {
+      setBookResults([])
+      setBooksLoading(false)
+      return
+    }
+    let cancelled = false
+    const handle = window.setTimeout(async () => {
+      try {
+        setBooksLoading(true)
+        const res = await fetch(`/api/books/search?q=${encodeURIComponent(q)}`, { cache: 'no-store' })
+        const data = await res.json()
+        if (!cancelled) setBookResults(res.ok && Array.isArray(data.books) ? data.books : [])
+      } catch {
+        if (!cancelled) setBookResults([])
+      } finally {
+        if (!cancelled) setBooksLoading(false)
+      }
+    }, 250)
+    return () => {
+      cancelled = true
+      window.clearTimeout(handle)
+    }
+  }, [showIssue, selectedBook, issueForm.bookQuery])
+
+  // Debounced borrower search — no default dump of the student roll.
+  useEffect(() => {
+    if (!showIssue || selectedBorrower) return
+    const q = issueForm.borrowerQuery.trim()
+    if (!q) {
+      setBorrowers([])
+      setBorrowersLoading(false)
+      return
+    }
+    let cancelled = false
     const handle = window.setTimeout(async () => {
       try {
         setBorrowersLoading(true)
-        const params = new URLSearchParams({ type: issueForm.borrowerType, q: issueForm.borrowerQuery })
+        const params = new URLSearchParams({ type: issueForm.borrowerType, q })
         const res = await fetch(`/api/book-loans/borrowers?${params}`, { cache: 'no-store' })
         const data = await res.json()
-        setBorrowers(res.ok && Array.isArray(data.borrowers) ? data.borrowers : [])
+        if (!cancelled) setBorrowers(res.ok && Array.isArray(data.borrowers) ? data.borrowers : [])
       } catch {
-        setBorrowers([])
+        if (!cancelled) setBorrowers([])
       } finally {
-        setBorrowersLoading(false)
+        if (!cancelled) setBorrowersLoading(false)
       }
     }, 250)
-    return () => window.clearTimeout(handle)
-  }, [showIssue, issueForm.borrowerType, issueForm.borrowerQuery])
+    return () => {
+      cancelled = true
+      window.clearTimeout(handle)
+    }
+  }, [showIssue, selectedBorrower, issueForm.borrowerType, issueForm.borrowerQuery])
 
   const tabCounts = useMemo(
     () => ({
@@ -532,7 +578,45 @@ export default function AdminBookLoansPage() {
   }
   if (!isReady) return null
 
-  const selectedBook = books.find((book) => book.id === issueForm.bookId)
+  const bookMeta = (book: BookOption) => (
+    <StatusPill tone={book.available > 0 ? 'success' : 'danger'}>
+      {book.available > 0
+        ? `${book.available} ${t('availableShort', 'dispo.')}`
+        : t('unavailable', 'Indisponible')}
+    </StatusPill>
+  )
+
+  const bookSubtitle = (book: BookOption) =>
+    [book.author, book.isbn ? `ISBN ${book.isbn}` : null, book.category, book.shelfLocation]
+      .filter(Boolean)
+      .join(' · ') || null
+
+  const bookItems: IssueSearchItem[] = bookResults.map((book) => ({
+    id: book.id,
+    title: book.title,
+    subtitle: bookSubtitle(book),
+    meta: bookMeta(book),
+    disabled: book.available === 0,
+  }))
+
+  const selectedBookItem: IssueSearchItem | null = selectedBook
+    ? {
+        id: selectedBook.id,
+        title: selectedBook.title,
+        subtitle: bookSubtitle(selectedBook),
+        meta: bookMeta(selectedBook),
+      }
+    : null
+
+  const borrowerItems: IssueSearchItem[] = borrowers.map((borrower) => ({
+    id: borrower.id,
+    title: borrower.name,
+    subtitle: borrower.detail,
+  }))
+
+  const selectedBorrowerItem: IssueSearchItem | null = selectedBorrower
+    ? { id: selectedBorrower.id, title: selectedBorrower.name, subtitle: selectedBorrower.detail }
+    : null
 
   return (
     <DashboardLayout user={layoutUser} navItems={navItems}>
@@ -660,100 +744,127 @@ export default function AdminBookLoansPage() {
         <ResourceModal
           size="lg"
           title={t('issueBook', 'Prêter un livre')}
+          subtitle={t('issueSubtitle', 'Trouvez un livre, puis l’élève ou l’enseignant qui l’emprunte.')}
           onClose={() => setShowIssue(false)}
           footer={
             <>
               <Button type="button" variant="secondary" onClick={() => setShowIssue(false)}>
                 {tCommon('cancel', 'Annuler')}
               </Button>
-              <Button type="submit" form="issue-form" isLoading={issuing}>
+              <Button
+                type="submit"
+                form="issue-form"
+                isLoading={issuing}
+                disabled={!issueForm.bookId || !issueForm.borrowerId || (selectedBook?.available ?? 0) === 0}
+              >
                 {t('issueConfirm', 'Prêter')}
               </Button>
             </>
           }
         >
-          <form id="issue-form" onSubmit={handleIssue} className="space-y-3">
-            <Select
+          <form id="issue-form" onSubmit={handleIssue} className="space-y-4">
+            <IssueSearchPicker
               label={t('colBook', 'Livre')}
-              value={issueForm.bookId}
-              onChange={(e) => setIssueForm({ ...issueForm, bookId: e.target.value })}
-              required
-            >
-              <option value="">{t('selectBook', 'Sélectionner un livre')}</option>
-              {books.map((book) => (
-                <option key={book.id} value={book.id} disabled={book.available === 0}>
-                  {book.title}
-                  {book.author ? ` — ${book.author}` : ''} ({book.available} {t('availableShort', 'dispo.')})
-                </option>
-              ))}
-            </Select>
+              placeholder={t('searchBook', 'Rechercher par titre, ISBN, auteur…')}
+              hint={t('searchBookHint', 'Saisissez un titre, un ISBN, un auteur, une catégorie ou un rayon.')}
+              emptyLabel={t('noBooksFound', 'Aucun livre ne correspond à cette recherche.')}
+              loadingLabel={tCommon('loading', 'Chargement...')}
+              changeLabel={t('changeSelection', 'Changer')}
+              query={issueForm.bookQuery}
+              onQueryChange={(value) => setIssueForm((prev) => ({ ...prev, bookQuery: value, bookId: '' }))}
+              results={bookItems}
+              loading={booksLoading}
+              selected={selectedBookItem}
+              onSelect={(item) => {
+                const book = bookResults.find((row) => row.id === item.id)
+                if (!book || book.available === 0) return
+                setSelectedBook(book)
+                setIssueForm((prev) => ({ ...prev, bookId: book.id, bookQuery: '' }))
+              }}
+              onClear={() => {
+                setSelectedBook(null)
+                setBookResults([])
+                setIssueForm((prev) => ({ ...prev, bookId: '', bookQuery: '' }))
+              }}
+            />
             {selectedBook && selectedBook.available === 0 ? (
-              <p className="text-xs text-(--danger)">{t('noCopies', "Aucun exemplaire disponible pour ce livre.")}</p>
+              <p className="text-xs text-(--danger)">{t('noCopies', 'Aucun exemplaire disponible pour ce livre.')}</p>
             ) : null}
 
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              <Select
-                label={t('colType', 'Type')}
-                value={issueForm.borrowerType}
-                onChange={(e) =>
-                  setIssueForm({
-                    ...issueForm,
-                    borrowerType: e.target.value as BorrowerType,
-                    borrowerId: '',
-                    borrowerQuery: '',
-                  })
-                }
-              >
-                <option value="STUDENT">{t('typeStudent', 'Élève')}</option>
-                <option value="TEACHER">{t('typeTeacher', 'Enseignant')}</option>
-              </Select>
-              <Input
-                label={t('colDue', 'À rendre le')}
-                type="date"
-                required
-                min={new Date().toISOString().slice(0, 10)}
-                value={issueForm.dueDate}
-                onChange={(e) => setIssueForm({ ...issueForm, dueDate: e.target.value })}
-              />
-            </div>
-
             <div>
-              <Input
-                label={t('colBorrower', 'Emprunteur')}
-                value={issueForm.borrowerQuery}
-                onChange={(e) => setIssueForm({ ...issueForm, borrowerQuery: e.target.value, borrowerId: '' })}
-                placeholder={
-                  issueForm.borrowerType === 'STUDENT'
-                    ? t('searchStudent', "Rechercher un élève par nom ou numéro d'admission")
-                    : t('searchTeacher', 'Rechercher un enseignant par nom')
-                }
-              />
-              <div className="mt-2 max-h-48 overflow-y-auto rounded-[10px] border border-(--border-subtle)">
-                {borrowersLoading ? (
-                  <p className="px-3 py-2 text-sm ui-text-secondary">{tCommon('loading', 'Chargement...')}</p>
-                ) : borrowers.length === 0 ? (
-                  <p className="px-3 py-2 text-sm ui-text-secondary">{t('noBorrowers', 'Aucun résultat.')}</p>
-                ) : (
-                  borrowers.map((borrower) => {
-                    const active = borrower.id === issueForm.borrowerId
-                    return (
-                      <button
-                        key={borrower.id}
-                        type="button"
-                        onClick={() => setIssueForm({ ...issueForm, borrowerId: borrower.id })}
-                        className={`flex w-full items-center justify-between gap-3 border-b border-(--border-subtle) px-3 py-2 text-left text-sm transition-colors last:border-b-0 ${
-                          active ? 'bg-(--accent-soft) ui-text-primary' : 'ui-text-primary hover:bg-(--surface-soft)'
-                        }`}
-                        aria-pressed={active}
-                      >
-                        <span className="font-medium">{borrower.name}</span>
-                        <span className="text-xs ui-text-secondary">{borrower.detail || ''}</span>
-                      </button>
-                    )
-                  })
-                )}
+              <p className="mb-2 block text-sm font-medium ui-text-secondary">{t('lendTo', 'Prêter à')}</p>
+              <div className="inline-flex rounded-[6px] border border-(--border-subtle) bg-(--surface-soft) p-0.5">
+                {(['STUDENT', 'TEACHER'] as const).map((type) => {
+                  const active = issueForm.borrowerType === type
+                  return (
+                    <button
+                      key={type}
+                      type="button"
+                      onClick={() => {
+                        setSelectedBorrower(null)
+                        setBorrowers([])
+                        setIssueForm((prev) => ({
+                          ...prev,
+                          borrowerType: type,
+                          borrowerId: '',
+                          borrowerQuery: '',
+                        }))
+                      }}
+                      className={`rounded-[6px] px-3 py-1.5 text-sm font-medium transition-colors ${
+                        active ? 'bg-(--surface) text-[#635bff]' : 'ui-text-secondary hover:ui-text-primary'
+                      }`}
+                      aria-pressed={active}
+                    >
+                      {type === 'STUDENT' ? t('typeStudent', 'Élève') : t('typeTeacher', 'Enseignant')}
+                    </button>
+                  )
+                })}
               </div>
             </div>
+
+            <IssueSearchPicker
+              label={issueForm.borrowerType === 'STUDENT' ? t('typeStudent', 'Élève') : t('typeTeacher', 'Enseignant')}
+              placeholder={
+                issueForm.borrowerType === 'STUDENT'
+                  ? t('searchStudent', 'Rechercher par nom ou identifiant élève')
+                  : t('searchTeacher', 'Rechercher un enseignant par nom')
+              }
+              hint={
+                issueForm.borrowerType === 'STUDENT'
+                  ? t('searchStudentHint', 'Saisissez le nom d’un élève ou son numéro d’admission.')
+                  : t('searchTeacherHint', 'Saisissez le nom ou l’e-mail d’un enseignant.')
+              }
+              emptyLabel={t('noBorrowers', 'Aucun résultat.')}
+              loadingLabel={tCommon('loading', 'Chargement...')}
+              changeLabel={t('changeSelection', 'Changer')}
+              query={issueForm.borrowerQuery}
+              onQueryChange={(value) =>
+                setIssueForm((prev) => ({ ...prev, borrowerQuery: value, borrowerId: '' }))
+              }
+              results={borrowerItems}
+              loading={borrowersLoading}
+              selected={selectedBorrowerItem}
+              onSelect={(item) => {
+                const borrower = borrowers.find((row) => row.id === item.id)
+                if (!borrower) return
+                setSelectedBorrower(borrower)
+                setIssueForm((prev) => ({ ...prev, borrowerId: borrower.id, borrowerQuery: '' }))
+              }}
+              onClear={() => {
+                setSelectedBorrower(null)
+                setBorrowers([])
+                setIssueForm((prev) => ({ ...prev, borrowerId: '', borrowerQuery: '' }))
+              }}
+            />
+
+            <Input
+              label={t('colDue', 'À rendre le')}
+              type="date"
+              required
+              min={new Date().toISOString().slice(0, 10)}
+              value={issueForm.dueDate}
+              onChange={(e) => setIssueForm({ ...issueForm, dueDate: e.target.value })}
+            />
 
             <TextArea
               label={t('labelNotes', 'Notes')}

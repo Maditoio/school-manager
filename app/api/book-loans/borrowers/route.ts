@@ -12,6 +12,9 @@ export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const type = searchParams.get('type') === 'TEACHER' ? 'TEACHER' : 'STUDENT'
     const q = searchParams.get('q')?.trim() || ''
+    if (!q) return NextResponse.json({ borrowers: [] })
+
+    const tokens = q.split(/\s+/).filter(Boolean)
 
     if (type === 'TEACHER') {
       const teachers = await prisma.user.findMany({
@@ -19,15 +22,14 @@ export async function GET(request: NextRequest) {
           schoolId,
           role: 'TEACHER',
           suspended: false,
-          ...(q
-            ? {
-                OR: [
-                  { firstName: { contains: q, mode: 'insensitive' } },
-                  { lastName: { contains: q, mode: 'insensitive' } },
-                  { email: { contains: q, mode: 'insensitive' } },
-                ],
-              }
-            : {}),
+          AND: tokens.map((token) => ({
+            OR: [
+              { firstName: { contains: token, mode: 'insensitive' } },
+              { lastName: { contains: token, mode: 'insensitive' } },
+              { email: { contains: token, mode: 'insensitive' } },
+              { id: token },
+            ],
+          })),
         },
         select: { id: true, firstName: true, lastName: true, email: true },
         orderBy: [{ firstName: 'asc' }, { lastName: 'asc' }],
@@ -42,15 +44,15 @@ export async function GET(request: NextRequest) {
       where: {
         schoolId,
         status: 'ACTIVE',
-        ...(q
-          ? {
-              OR: [
-                { firstName: { contains: q, mode: 'insensitive' } },
-                { lastName: { contains: q, mode: 'insensitive' } },
-                { admissionNumber: { contains: q, mode: 'insensitive' } },
-              ],
-            }
-          : {}),
+        AND: tokens.map((token) => ({
+          OR: [
+            { firstName: { contains: token, mode: 'insensitive' } },
+            { lastName: { contains: token, mode: 'insensitive' } },
+            { admissionNumber: { contains: token, mode: 'insensitive' } },
+            { id: token },
+            { userId: token },
+          ],
+        })),
       },
       select: {
         id: true,

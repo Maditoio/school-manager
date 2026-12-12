@@ -251,7 +251,7 @@ export function Sidebar({ items, user, onLogout, appName = 'Azelio', onDesktopWi
         } ${
           isActive
             ? 'bg-linear-to-r from-indigo-500/90 to-blue-500/80 text-white shadow-[0_8px_24px_rgba(79,70,229,0.35)]'
-            : 'text-slate-100 hover:text-white hover:bg-white/8 hover:backdrop-blur-sm hover:shadow-[0_8px_24px_rgba(59,130,246,0.12)]'
+            : 'text-[#f1f5f9] hover:text-white hover:bg-white/8 hover:backdrop-blur-sm hover:shadow-[0_8px_24px_rgba(59,130,246,0.12)]'
         }`}
       >
         <span
@@ -278,7 +278,7 @@ export function Sidebar({ items, user, onLogout, appName = 'Azelio', onDesktopWi
 
   return (
     <aside
-      className={`${plusJakartaSans.className} fixed left-0 top-0 z-50 h-screen border-r border-white/10 bg-[#0F1117] text-slate-100 shadow-[0_10px_40px_rgba(0,0,0,0.45)]`}
+      className={`${plusJakartaSans.className} fixed left-0 top-0 z-50 h-screen border-r border-white/10 bg-[#0F1117] text-[#f1f5f9] shadow-[0_10px_40px_rgba(0,0,0,0.45)]`}
       style={{ width, transition: SIDEBAR_TRANSITION }}
     >
       <div className="flex h-full flex-col px-3 py-4">
@@ -310,7 +310,7 @@ export function Sidebar({ items, user, onLogout, appName = 'Azelio', onDesktopWi
             type="button"
             aria-label="Toggle sidebar"
             onClick={handleToggleSidebar}
-            className="absolute -right-3 top-6 flex h-6 w-6 items-center justify-center rounded-full border border-white/20 bg-[#151925] text-slate-300 shadow-lg transition hover:border-indigo-400/50 hover:text-indigo-300"
+            className="absolute -right-3 top-6 flex h-6 w-6 items-center justify-center rounded-full border border-white/20 bg-[#151925] text-[#cbd5e1] shadow-lg transition hover:border-indigo-400/50 hover:text-indigo-300"
           >
             <ChevronRight
               className="h-3.5 w-3.5 transition-transform duration-300"
@@ -343,8 +343,8 @@ export function Sidebar({ items, user, onLogout, appName = 'Azelio', onDesktopWi
                     isOpen ? 'px-3' : 'justify-center px-0'
                   } ${
                     hasActiveChild && !isExpanded
-                      ? 'bg-white/8 text-indigo-300'
-                      : 'text-slate-200 hover:bg-white/5 hover:text-white'
+                      ? 'bg-white/8 text-[#a5b4fc]'
+                      : 'text-[#e2e8f0] hover:bg-white/5 hover:text-white'
                   }`}
                 >
                   <GroupIcon className="h-4 w-4 shrink-0" />
@@ -362,7 +362,7 @@ export function Sidebar({ items, user, onLogout, appName = 'Azelio', onDesktopWi
                   </span>
                   {isOpen && (
                     <ChevronRight
-                      className="h-3 w-3 shrink-0 transition-transform duration-200 text-slate-300"
+                      className="h-3 w-3 shrink-0 transition-transform duration-200 text-[#cbd5e1]"
                       style={{ transform: isExpanded ? 'rotate(90deg)' : 'rotate(0deg)' }}
                     />
                   )}
@@ -398,14 +398,14 @@ export function Sidebar({ items, user, onLogout, appName = 'Azelio', onDesktopWi
               transitionDelay: isOpen ? '100ms' : '0ms',
             }}
           >
-            <p className="max-w-28 truncate text-[0.8125rem] font-semibold text-slate-100">{user.name}</p>
-            <p className="max-w-28 truncate text-[0.6875rem] text-slate-300">{user.role}</p>
+            <p className="max-w-28 truncate text-[0.8125rem] font-semibold text-[#f1f5f9]">{user.name}</p>
+            <p className="max-w-28 truncate text-[0.6875rem] text-[#cbd5e1]">{user.role}</p>
           </div>
           <button
             type="button"
             onClick={onLogout}
             aria-label="Logout"
-            className={`${isOpen ? 'ml-auto' : ''} flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-slate-300 transition hover:border-indigo-400/50 hover:bg-indigo-500/15 hover:text-indigo-200`}
+            className={`${isOpen ? 'ml-auto' : ''} flex h-9 w-9 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-[#cbd5e1] transition hover:border-indigo-400/50 hover:bg-indigo-500/15 hover:text-indigo-200`}
           >
             <LogOut className="h-4 w-4" />
           </button>
