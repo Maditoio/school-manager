@@ -39,8 +39,24 @@ export async function GET(request: NextRequest) {
       where.role = role
     }
 
+    // Free-text search: every word must match name, email, username or school name
+    const q = searchParams.get('q')?.trim()
+    const tokens = q ? q.split(/\s+/).filter(Boolean).slice(0, 5) : []
+    if (tokens.length > 0) {
+      where.AND = tokens.map((token) => ({
+        OR: [
+          { firstName: { contains: token, mode: 'insensitive' } },
+          { lastName: { contains: token, mode: 'insensitive' } },
+          { email: { contains: token, mode: 'insensitive' } },
+          { username: { contains: token, mode: 'insensitive' } },
+          { school: { name: { contains: token, mode: 'insensitive' } } },
+        ],
+      }))
+    }
+
     const users = await prisma.user.findMany({
       where,
+      ...(tokens.length > 0 ? { take: 50 } : {}),
       select: {
         id: true,
         email: true,

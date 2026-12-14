@@ -4,6 +4,9 @@ import { prisma } from '@/lib/prisma'
 import { hasRole } from '@/lib/auth-utils'
 import { hash } from 'bcryptjs'
 
+/** Temporary password used for admin-created accounts and platform resets. */
+const DEFAULT_USER_PASSWORD = 'default12345'
+
 export async function PUT(
   request: NextRequest,
   { params }: { params: Promise<{ id: string }> }
@@ -17,6 +20,45 @@ export async function PUT(
 
     const { id: userId } = await params
     const body = await request.json()
+
+    // Platform admin: reset any user to the default password (must change it at next login).
+    if (body.useDefault === true) {
+      if (session.user.role !== 'SUPER_ADMIN') {
+        return NextResponse.json({ error: 'Forbidden' }, { status: 403 })
+      }
+
+      const target = await prisma.user.findUnique({
+        where: { id: userId },
+        select: { id: true, schoolId: true, email: true },
+      })
+      if (!target) {
+        return NextResponse.json({ error: 'User not found' }, { status: 404 })
+      }
+
+      await prisma.user.update({
+        where: { id: target.id },
+        data: {
+          password: await hash(DEFAULT_USER_PASSWORD, 12),
+          mustResetPassword: true,
+        },
+      })
+
+      if (target.schoolId) {
+        await prisma.schoolAuditLog.create({
+          data: {
+            schoolId: target.schoolId,
+            actorId: session.user.id,
+            resourceType: 'user',
+            resourceId: target.id,
+            action: 'password_reset',
+            summary: `Password reset to default by platform admin for ${target.email}`,
+          },
+        })
+      }
+
+      return NextResponse.json({ success: true, temporaryPassword: DEFAULT_USER_PASSWORD })
+    }
+
     const newPassword = String(body.newPassword || '')
 
     if (newPassword.length < 6) {

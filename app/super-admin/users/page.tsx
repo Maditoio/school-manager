@@ -5,6 +5,7 @@ import { DashboardLayout } from '@/components/layout/DashboardLayout'
 import { Card } from '@/components/ui/Card'
 import { Button } from '@/components/ui/Button'
 import { Input, Select } from '@/components/ui/Form'
+import { ActionMenu } from '@/components/admin/detail/ActionMenu'
 import { useSession } from 'next-auth/react'
 import { redirect, useRouter, useSearchParams } from 'next/navigation'
 import { useToast } from '@/components/ui/Toast'
@@ -50,6 +51,8 @@ function SuperAdminUsersPage() {
   const [users, setUsers] = useState<UserItem[]>([])
   const [selectedSchool, setSelectedSchool] = useState('')
   const [selectedRole, setSelectedRole] = useState('')
+  const [searchTerm, setSearchTerm] = useState('')
+  const [debouncedSearch, setDebouncedSearch] = useState('')
   const [loading, setLoading] = useState(true)
 
   const [showModal, setShowModal] = useState(false)
@@ -96,12 +99,18 @@ function SuperAdminUsersPage() {
     }
   }
 
+  useEffect(() => {
+    const handle = window.setTimeout(() => setDebouncedSearch(searchTerm.trim()), 300)
+    return () => window.clearTimeout(handle)
+  }, [searchTerm])
+
   const fetchUsers = useCallback(async () => {
     try {
       setLoading(true)
       const params = new URLSearchParams()
       if (selectedSchool) params.set('schoolId', selectedSchool)
       if (selectedRole) params.set('role', selectedRole)
+      if (debouncedSearch) params.set('q', debouncedSearch)
 
       const res = await fetch(`/api/users?${params.toString()}`)
       if (!res.ok) {
@@ -111,9 +120,10 @@ function SuperAdminUsersPage() {
 
       const data = await res.json()
       const list = Array.isArray(data.users) ? data.users : []
+      // Searching looks across every user; the default list only shows staff accounts.
       const managed = list.filter((user: UserItem) =>
-        selectedRole
-          ? user.role === selectedRole
+        debouncedSearch || selectedRole
+          ? true
           : user.role === 'TEACHER' ||
             user.role === 'FINANCE' ||
             user.role === 'FINANCE_MANAGER' ||
@@ -127,7 +137,7 @@ function SuperAdminUsersPage() {
     } finally {
       setLoading(false)
     }
-  }, [selectedRole, selectedSchool])
+  }, [selectedRole, selectedSchool, debouncedSearch])
 
   useEffect(() => {
     if (session?.user?.role === 'SUPER_ADMIN') {
@@ -321,6 +331,52 @@ function SuperAdminUsersPage() {
     }
   }
 
+  const handleResetPassword = async (user: UserItem) => {
+    const ok = await confirm({
+      title: 'Reset password',
+      description: `Reset the password for ${user.firstName} ${user.lastName} (${user.email}) to the default password "${DEFAULT_USER_PASSWORD}"? They will be asked to change it at their next login.`,
+      variant: 'danger',
+      confirmLabel: 'Reset password',
+      cancelLabel: 'Cancel',
+    })
+    if (!ok) return
+
+    try {
+      const res = await fetch(`/api/users/${user.id}/reset-password`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ useDefault: true }),
+      })
+      const data = await res.json().catch(() => ({}))
+      if (!res.ok) {
+        showToast(data.error || 'Failed to reset password', 'error')
+        return
+      }
+      showToast(`Password reset to "${DEFAULT_USER_PASSWORD}". The user must change it at next login.`, 'success')
+    } catch {
+      showToast('Failed to reset password', 'error')
+    }
+  }
+
+  const roleLabel = (role: UserItem['role']) => {
+    switch (role) {
+      case 'SCHOOL_ADMIN':
+        return t('common.roles.school_admin')
+      case 'DEPUTY_ADMIN':
+        return 'Deputy Admin'
+      case 'FINANCE':
+        return t('common.roles.finance')
+      case 'FINANCE_MANAGER':
+        return 'Finance Manager'
+      case 'PARENT':
+        return 'Parent'
+      case 'SUPER_ADMIN':
+        return 'Platform Admin'
+      default:
+        return t('common.roles.teacher')
+    }
+  }
+
   const handleSuspend = async (user: UserItem) => {
     if (user.suspended) {
       // Unsuspend directly without modal
@@ -426,7 +482,17 @@ function SuperAdminUsersPage() {
         </div>
 
         <Card className="p-6">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-gray-800 mb-2">Search</label>
+              <Input
+                type="search"
+                autoComplete="off"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                placeholder="Name, email or school…"
+              />
+            </div>
             <div>
               <label className="block text-sm font-medium text-gray-800 mb-2">{t('school.schools.title')}</label>
               <Select value={selectedSchool} onChange={(e) => setSelectedSchool(e.target.value)}>
@@ -447,6 +513,7 @@ function SuperAdminUsersPage() {
                 <option value="FINANCE">{t('common.roles.finance')}</option>
                 <option value="FINANCE_MANAGER">Finance Manager</option>
                 <option value="TEACHER">{t('common.roles.teacher')}</option>
+                <option value="PARENT">Parent</option>
               </Select>
             </div>
           </div>
@@ -479,15 +546,7 @@ function SuperAdminUsersPage() {
                       </td>
                       <td className="px-4 py-3 text-sm text-gray-800">{user.email}</td>
                       <td className="px-4 py-3 text-sm text-gray-800">
-                        {user.role === 'SCHOOL_ADMIN'
-                          ? t('common.roles.school_admin')
-                          : user.role === 'DEPUTY_ADMIN'
-                            ? 'Deputy Admin'
-                            : user.role === 'FINANCE'
-                              ? t('common.roles.finance')
-                              : user.role === 'FINANCE_MANAGER'
-                                ? 'Finance Manager'
-                                : t('common.roles.teacher')}
+                        {roleLabel(user.role)}
                       </td>
                       <td className="px-4 py-3 text-sm text-gray-800">
                         {user.school?.name || (user.schoolId ? schoolLookup.get(user.schoolId) : '—') || '—'}
@@ -512,22 +571,26 @@ function SuperAdminUsersPage() {
                         {new Date(user.createdAt).toLocaleDateString()}
                       </td>
                       <td className="px-4 py-3 text-sm">
-                        <div className="flex gap-2 flex-wrap">
-                          <Button variant="secondary" onClick={() => openEditModal(user)}>
-                            {t('generic.edit')}
-                          </Button>
-                          <Button
-                            variant={user.suspended ? 'secondary' : 'secondary'}
-                            onClick={() => handleSuspend(user)}
-                            disabled={suspending}
-                            className={user.suspended ? 'text-green-700 border-green-300 hover:bg-green-50' : 'text-yellow-700 border-yellow-300 hover:bg-yellow-50'}
-                          >
-                            {user.suspended ? 'Unsuspend' : 'Suspend'}
-                          </Button>
-                          <Button variant="danger" onClick={() => handleDelete(user.id)}>
-                            {t('generic.delete')}
-                          </Button>
-                        </div>
+                        <ActionMenu
+                          label="User actions"
+                          items={[
+                            { id: 'edit', label: t('generic.edit'), onClick: () => openEditModal(user) },
+                            { id: 'reset', label: 'Reset password', onClick: () => void handleResetPassword(user) },
+                            {
+                              id: 'suspend',
+                              label: user.suspended ? 'Unsuspend' : 'Suspend',
+                              disabled: suspending,
+                              onClick: () => void handleSuspend(user),
+                            },
+                            {
+                              id: 'delete',
+                              label: t('generic.delete'),
+                              tone: 'danger',
+                              separatorBefore: true,
+                              onClick: () => void handleDelete(user.id),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   ))}
