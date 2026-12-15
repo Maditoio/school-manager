@@ -1062,6 +1062,8 @@ export default function LandingPage() {
             <a href="#product">Product</a>
             <a href="#how">How it works</a>
             <a href="#demo">Request a demo</a>
+            <a href="/privacy">Privacy</a>
+            <a href="/terms">Terms</a>
             <a href="mailto:hello@azelio.app">hello@azelio.app</a>
           </div>
           <div>© {new Date().getFullYear()} Azelio.app</div>

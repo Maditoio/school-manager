@@ -215,6 +215,11 @@ export default function LoginPage() {
           <Link href="/forgot-password" className="login-rain__forgot">
             forgot password?
           </Link>
+          <p className="login-rain__legal">
+            <Link href="/privacy">Privacy</Link>
+            <span aria-hidden="true"> · </span>
+            <Link href="/terms">Terms</Link>
+          </p>
         </div>
       </main>
 
@@ -517,6 +522,22 @@ export default function LoginPage() {
 
         :global(a.login-rain__forgot:hover) {
           color: #3b82f6 !important;
+        }
+
+        .login-rain__legal {
+          margin-top: 0.85rem;
+          text-align: center;
+          font-size: 0.75rem;
+          color: #94a3b8;
+        }
+
+        :global(.login-rain__legal a) {
+          color: #64748b !important;
+          text-decoration: none;
+        }
+
+        :global(.login-rain__legal a:hover) {
+          color: #475569 !important;
         }
 
         /* —— Mobile: brand strip above form —— */
